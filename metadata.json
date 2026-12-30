@@ -1,0 +1,6 @@
+{
+  "name": "UNICSMED Viability Simulator",
+  "description": "Financial viability simulator for UNICSMED's Wound Care On Demand platform with real-time graphs and sensitivity analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

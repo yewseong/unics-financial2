@@ -1,0 +1,85 @@
+import { Inputs, Month, simulate } from './engine.ts';
+
+export type SimulationResult = ReturnType<typeof simulate>;
+
+export type ScenarioPreset = {
+  id: string;
+  name: string;
+  description: string;
+  inputs: Inputs;
+};
+
+export type SavedScenario = {
+  id: string;
+  name: string;
+  timestamp: number;
+  inputs: Inputs;
+};
+
+export type InputFieldDef = {
+  key: keyof Inputs;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  base: number;
+  helpText: string;
+};
+
+export type InputCategory = {
+  id: string;
+  title: string;
+  description: string;
+  fields: InputFieldDef[];
+};
+
+export type ViabilityTest = {
+  id: string;
+  title: string;
+  passed: boolean;
+  actualText: string;
+  targetText: string;
+  explanation: string;
+};
+
+export type ProfitDriverItem = {
+  key: keyof Inputs;
+  label: string;
+  direction: 'higher' | 'lower';
+  currentValue: number;
+  formattedCurrent: string;
+  deltaCash: number;
+  formattedDelta: string;
+  zeroThresholdNote: string;
+  isTopThree: boolean;
+};
+
+export type RiskResult = {
+  count: number;
+  positiveChance: number; // e.g. 21 (21 in 100)
+  positiveChanceText: string;
+  fundedShare: number;
+  p10: number;
+  median: number;
+  p90: number;
+  histogramBins: { min: number; max: number; count: number; isPositive: boolean }[];
+};
+
+export type AssumptionSource = 'Estimate' | 'Quote received' | 'Pilot result';
+
+export type AssumptionMetadata = {
+  source: AssumptionSource;
+  note: string;
+};
+
+export type AssumptionsMetadataMap = Record<keyof Inputs, AssumptionMetadata>;
+
+export type ActualMonthData = {
+  month: number;
+  newPatients: number;
+  visits: number;
+  nurses: number;
+  net: number;
+};
+
