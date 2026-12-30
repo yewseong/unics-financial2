@@ -9,9 +9,8 @@ import {
   XCircle,
   TrendingUp,
   DollarSign,
-  Users,
   Award,
-  Download,
+  Users,
   FileText,
   FileSpreadsheet,
   Tag,
@@ -50,35 +49,38 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
   if (result.npv < 0) {
     verdictStatus = 'not-viable';
     verdictTitle = 'Not viable as set';
-    verdictHeadline = `Not viable as set — the platform falls short of the ${inputs.requiredReturnPct}% required yearly return benchmark.`;
+    verdictHeadline = `Not viable as set — falls short of the ${inputs.requiredReturnPct}% required yearly return benchmark.`;
   } else if (allTestsPassed) {
     verdictStatus = 'viable';
     verdictTitle = 'Viable';
-    verdictHeadline = `Viable — the business meets all six financial viability tests and generates ${formatRM(result.fiveYearCash, { compact: true })} in five-year net cash.`;
+    verdictHeadline = `Viable — satisfies all seven viability tests and generates ${formatRM(result.fiveYearCash, { compact: true })} in five-year net cash.`;
   } else {
     verdictStatus = 'viable-fixes';
     verdictTitle = 'Viable with fixes';
     verdictHeadline = `Viable with fixes — positive discounted return achieved, but key operational thresholds require adjustment before launch.`;
   }
 
-  // Summary sentence on break-even visits and funding
-  const breakEvenVisitsText = result.breakEvenVisits !== null
-    ? `${formatNumber(Math.round(result.breakEvenVisits))} visits a month`
-    : 'unachievable visits volume';
+  // Break-even visits: Year 3 and Year 1
+  const y3Breakeven = result.breakEvenVisits[2];
+  const y1Breakeven = result.breakEvenVisits[0];
+
+  const y3Text = y3Breakeven !== null ? `${formatNumber(Math.round(y3Breakeven))} visits/mo` : 'unachievable';
+  const y1Text = y1Breakeven !== null ? `${formatNumber(Math.round(y1Breakeven))} visits/mo in year 1` : 'no year 1 breakeven';
 
   const fundingDiff = result.fundingNeeded - inputs.funding;
   const fundingText = fundingDiff > 0
     ? `deepest cash deficit requires ${formatRM(result.fundingNeeded, { compact: true })} (${formatRM(fundingDiff, { compact: true })} more than committed ${formatRM(inputs.funding, { compact: true })})`
     : `deepest cash deficit requires ${formatRM(result.fundingNeeded, { compact: true })} (fully covered by committed ${formatRM(inputs.funding, { compact: true })})`;
 
-  const summaryLine = `Requires ${breakEvenVisitsText} to break even; ${fundingText}.`;
+  const summaryLine = `Requires ${y3Text} to break even in year 3 (${y1Text}); ${fundingText}.`;
 
-  // Chart dimension & coordinates math
+  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
+
+  // Chart coordinates math
   const months = result.months;
   const minCash = Math.min(0, ...months.map((m) => m.cumulative));
   const maxCash = Math.max(0, ...months.map((m) => m.cumulative));
-  
-  // Padding around chart
+
   const padTop = 30;
   const padBottom = 40;
   const padLeft = 70;
@@ -97,7 +99,6 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
     return padLeft + (index / (months.length - 1)) * plotWidth;
   };
 
-  // Generate SVG path points
   const points = months.map((m, idx) => ({
     x: getX(idx),
     y: getY(m.cumulative),
@@ -114,21 +115,17 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
       ` L ${points[points.length - 1].x} ${zeroY} Z`
     : '';
 
-  // Deepest point coords
   const deepestIdx = months.findIndex((m) => m.m === result.lowestMonth);
   const deepestPoint = deepestIdx >= 0 ? points[deepestIdx] : null;
 
-  // Payback point coords
   const paybackIdx = result.paybackMonth !== null ? months.findIndex((m) => m.m === result.paybackMonth) : -1;
   const paybackPoint = paybackIdx >= 0 ? points[paybackIdx] : null;
 
-  // Touch / mouse movement handler
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!svgRef.current || points.length === 0) return;
     const rect = svgRef.current.getBoundingClientRect();
     const mouseX = ((e.clientX - rect.left) / rect.width) * width;
-    
-    // Find closest point by X
+
     let closest = points[0];
     let minDistance = Math.abs(mouseX - closest.x);
     for (let i = 1; i < points.length; i++) {
@@ -147,7 +144,6 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
     setMousePos(null);
   };
 
-  // Assumptions source count
   let estimateCount = 0;
   let quoteCount = 0;
   let pilotCount = 0;
@@ -161,7 +157,6 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
   return (
     <section id="overview" className="w-full bg-[#00463C] text-white pt-8 pb-14 px-4 sm:px-6 lg:px-8 border-b border-emerald-950">
       <div className="max-w-7xl mx-auto space-y-8">
-        
         {/* Starting Assumptions Disclaimer Banner */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-emerald-200/90 pb-3 border-b border-emerald-800/60">
           <div className="flex items-center gap-2">
@@ -203,7 +198,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
             <button
               onClick={onDownloadExcel}
               className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-900/50 hover:bg-emerald-800 text-emerald-100 border border-emerald-700/60 transition-colors min-h-[44px]"
-              title="Download full 4-sheet model workbook"
+              title="Download full model workbook"
             >
               <FileSpreadsheet className="w-4 h-4 text-[#E6F5C8]" />
               <span>Download Excel</span>
@@ -212,7 +207,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
             <button
               onClick={onOpenReportModal}
               className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#E6F5C8] text-[#00463C] hover:bg-white transition-colors shadow-sm min-h-[44px]"
-              title="Generate 3-page A4 board memorandum"
+              title="Generate board memorandum"
             >
               <FileText className="w-4 h-4 text-[#00463C]" />
               <span>Download PDF Report</span>
@@ -232,7 +227,6 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
               </span>
             </div>
 
-            {/* Source of Assumptions Count beside Verdict */}
             <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-700/70 px-3.5 py-1.5 rounded-lg text-xs">
               <Tag className="w-3.5 h-3.5 text-[#E6F5C8]" />
               <span className="text-emerald-100">
@@ -257,14 +251,14 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-emerald-950/50 border border-emerald-800/60 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-medium text-emerald-300 mb-1">
-              <span>Visits/month to break even</span>
+              <span>Visits/month to break even in year 3</span>
               <TrendingUp className="w-4 h-4 opacity-75" />
             </div>
             <div className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
-              {result.breakEvenVisits !== null ? formatNumber(Math.round(result.breakEvenVisits)) : 'Never'}
+              {y3Breakeven !== null ? formatNumber(Math.round(y3Breakeven)) : 'Never'}
             </div>
             <div className="text-xs text-emerald-200/70 mt-1">
-              {result.breakEvenMonth !== null ? `Profitable from Month ${result.breakEvenMonth}` : 'Costs exceed visit margin'}
+              {y1Breakeven !== null ? `${formatNumber(Math.round(y1Breakeven))} visits/mo in year 1` : 'Year 1 has negative unit/fixed gap'}
             </div>
           </div>
 
@@ -289,10 +283,12 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
               <Award className="w-4 h-4 opacity-75" />
             </div>
             <div className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
-              {formatRM(result.unit.contribution)}
+              {formatRM(keptPerVisit)}
             </div>
             <div className="text-xs text-emerald-200/70 mt-1">
-              Patient pays {formatRM(result.unit.patientPays)} · Nurse {formatRM(result.unit.nurseKeeps)}
+              {inputs.ftSalaried
+                ? `Patient pays ${formatRM(result.unit.patientPays)} · incl. ${formatRM(result.payrollPerVisit)} salary/visit`
+                : `Patient pays ${formatRM(result.unit.patientPays)} · Provider ${formatRM(result.unit.providerKeeps)}`}
             </div>
           </div>
 
@@ -315,7 +311,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg font-bold text-white">Cumulative Cash Flow (Pre-Launch to Month 60)</h2>
-              <p className="text-xs text-emerald-200/70">Hover or touch the graph to inspect monthly figures and capital trajectory.</p>
+              <p className="text-xs text-emerald-200/70">Hover or touch the graph to inspect monthly figures, provider capacity and cash trajectory.</p>
             </div>
             <div className="flex items-center gap-4 text-xs">
               <span className="flex items-center gap-1.5 text-emerald-200">
@@ -339,7 +335,6 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
               onPointerLeave={handlePointerLeave}
             >
               <defs>
-                {/* Clip paths for razor-sharp split at y = zeroY */}
                 <clipPath id="aboveZeroClip">
                   <rect x={padLeft} y={0} width={plotWidth} height={zeroY} />
                 </clipPath>
@@ -357,7 +352,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
               </defs>
 
               {/* Grid Lines */}
-              {[-2_000_000, -1_000_000, 0, 1_000_000, 2_000_000, 3_000_000, 4_000_000].map((gridVal) => {
+              {[-3_000_000, -2_000_000, -1_000_000, 0, 1_000_000, 2_000_000, 3_000_000, 4_000_000, 6_000_000].map((gridVal) => {
                 if (gridVal < minCash || gridVal > maxCash) return null;
                 const gy = getY(gridVal);
                 const isZero = gridVal === 0;
@@ -389,7 +384,6 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
 
               {/* Month X-Axis Ticks */}
               {months.map((m, idx) => {
-                // Show label every 12 months, plus launch month (m = 1)
                 const isKeyMonth = m.m === 1 || m.m === 12 || m.m === 24 || m.m === 36 || m.m === 48 || m.m === 60;
                 if (!isKeyMonth) return null;
                 const gx = getX(idx);
@@ -410,13 +404,13 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
                 );
               })}
 
-              {/* Filled Area Above Zero (Pale Lime) */}
+              {/* Filled Area Above Zero */}
               <path d={areaD} fill="url(#positiveGrad)" clipPath="url(#aboveZeroClip)" />
 
-              {/* Filled Area Below Zero (Coral) */}
+              {/* Filled Area Below Zero */}
               <path d={areaD} fill="url(#negativeGrad)" clipPath="url(#belowZeroClip)" />
 
-              {/* Zero Baseline indicator */}
+              {/* Zero Baseline */}
               <line
                 x1={padLeft}
                 y1={zeroY}
@@ -492,7 +486,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
                 </g>
               )}
 
-              {/* Active Hover / Scrubbing Indicator */}
+              {/* Active Hover Scrubbing Line */}
               {mousePos && hoveredMonth && (
                 <g>
                   <line
@@ -513,10 +507,10 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
             {/* Interactive Tooltip Card */}
             {hoveredMonth && mousePos && (
               <div
-                className="absolute z-30 pointer-events-none bg-slate-900/95 text-white border border-emerald-500/40 rounded-lg p-3 shadow-xl backdrop-blur-sm text-xs min-w-[210px]"
+                className="absolute z-30 pointer-events-none bg-slate-900/95 text-white border border-emerald-500/40 rounded-lg p-3.5 shadow-xl backdrop-blur-sm text-xs min-w-[240px]"
                 style={{
-                  left: `${Math.min(80, Math.max(10, (mousePos.x / width) * 100))}%`,
-                  top: mousePos.y > height / 2 ? '15%' : '55%',
+                  left: `${Math.min(78, Math.max(12, (mousePos.x / width) * 100))}%`,
+                  top: mousePos.y > height / 2 ? '12%' : '52%',
                   transform: 'translateX(-50%)',
                 }}
               >
@@ -544,19 +538,30 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
                     <span className="text-white">{formatNumber(Math.round(hoveredMonth.visits))}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400 font-sans">Active Nurses:</span>
-                    <span className="text-white">{formatNumber(Math.round(hoveredMonth.nurses))}</span>
+                    <span className="text-slate-400 font-sans">Full-time Staff:</span>
+                    <span className="text-white">{hoveredMonth.ft.toFixed(1)} ({(hoveredMonth.ftBooked * 100).toFixed(0)}% booked)</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400 font-sans">Capacity Utilization:</span>
-                    <span className="text-white">{(hoveredMonth.utilisation * 100).toFixed(0)}%</span>
+                    <span className="text-slate-400 font-sans">Part-time Nurses:</span>
+                    <span className="text-white">{hoveredMonth.pt.toFixed(1)} ({(hoveredMonth.ptBooked * 100).toFixed(0)}% booked)</span>
                   </div>
+                  {inputs.doctorSharePct > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-400 font-sans">Doctors:</span>
+                      <span className="text-white">{hoveredMonth.doctors.toFixed(1)} ({(hoveredMonth.docBooked * 100).toFixed(0)}% booked)</span>
+                    </div>
+                  )}
+                  {hoveredMonth.lostOfficeHours + hoveredMonth.lostAfterHours + hoveredMonth.lostDoctor > 0 && (
+                    <div className="flex justify-between text-rose-300 font-semibold pt-1 border-t border-slate-800">
+                      <span className="font-sans">Visits Lost:</span>
+                      <span>{Math.round(hoveredMonth.lostOfficeHours + hoveredMonth.lostAfterHours + hoveredMonth.lostDoctor)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
           </div>
         </div>
-
       </div>
     </section>
   );

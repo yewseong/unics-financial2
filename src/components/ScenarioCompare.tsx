@@ -3,7 +3,7 @@ import { Inputs, simulate } from '../engine.ts';
 import { SavedScenario, ScenarioPreset } from '../types.ts';
 import { PRESET_SCENARIOS } from '../constants/presets.ts';
 import { formatRM, formatNumber } from '../utils/format.ts';
-import { GitCompare, BookmarkPlus, Trash2, ArrowUpRight, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
+import { GitCompare, BookmarkPlus, Trash2, ArrowUpRight } from 'lucide-react';
 
 interface ScenarioCompareProps {
   currentInputs: Inputs;
@@ -29,7 +29,6 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
     setNewScenarioName('');
   };
 
-  // Compile list of scenarios to compare: Current + Presets + Saved
   const currentSim = simulate(currentInputs);
 
   const scenarioColumns = [
@@ -65,7 +64,6 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
   return (
     <section id="scenarios" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-slate-200 dark:border-slate-800">
       <div className="space-y-6">
-        
         {/* Title and Save Form */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
@@ -84,7 +82,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
           <form onSubmit={handleSave} className="flex items-center gap-2 self-start lg:self-auto">
             <input
               type="text"
-              placeholder="e.g. Higher clinic referrals"
+              placeholder="e.g. Higher doctor volume"
               value={newScenarioName}
               onChange={(e) => setNewScenarioName(e.target.value)}
               className="px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-[#00463C] outline-none min-h-[44px] min-w-[220px]"
@@ -155,13 +153,19 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                   </td>
                   {scenarioColumns.map((sc) => {
                     const isNpvPositive = sc.sim.npv >= 0;
+                    const kept = sc.sim.unit.contribution - sc.sim.payrollPerVisit;
+                    const m12 = sc.sim.months.find((m) => m.m === 12);
+                    const m12Earnings = m12 ? m12.ftEarnings : 0;
+
                     const allPass =
-                      sc.sim.unit.contribution > 0 &&
+                      kept > 0 &&
                       (sc.sim.patientValue >= 3 * sc.inputs.marketingPerPatient || sc.inputs.marketingPerPatient === 0) &&
-                      sc.sim.breakEvenMonth !== null && sc.sim.breakEvenMonth <= 24 &&
+                      sc.sim.breakEvenMonth !== null && sc.sim.breakEvenMonth <= 36 &&
                       sc.sim.fundingNeeded <= sc.inputs.funding &&
                       sc.sim.npv >= 0 &&
-                      sc.sim.unit.nurseKeeps >= sc.inputs.minNursePay;
+                      sc.sim.kinds.nurse.providerKeeps >= sc.inputs.minNursePay &&
+                      (sc.inputs.doctorSharePct <= 0 || sc.sim.kinds.doctor.providerKeeps >= sc.inputs.minDoctorPay) &&
+                      (sc.inputs.ftSalaried || m12Earnings >= sc.inputs.ftIncome);
 
                     let verdict = 'Not viable as set';
                     let badgeClass = 'text-rose-600 dark:text-rose-400';
@@ -188,19 +192,19 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                   </td>
                   {scenarioColumns.map((sc) => (
                     <td key={sc.id} className={`py-3 px-4 text-right font-semibold text-slate-900 dark:text-slate-100 ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
-                      {formatRM(sc.sim.unit.contribution)}
+                      {formatRM(sc.sim.unit.contribution - sc.sim.payrollPerVisit)}
                     </td>
                   ))}
                 </tr>
 
-                {/* Row: Break-even visits per month */}
+                {/* Row: Break-even visits per month in Year 3 */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                   <td className="py-3 px-4 font-sans text-slate-700 dark:text-slate-300">
-                    Break-even visits/mo
+                    Visits/mo to break even (Y3)
                   </td>
                   {scenarioColumns.map((sc) => (
                     <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
-                      {sc.sim.breakEvenVisits !== null ? formatNumber(Math.round(sc.sim.breakEvenVisits)) : 'Never'}
+                      {sc.sim.breakEvenVisits[2] !== null ? formatNumber(Math.round(sc.sim.breakEvenVisits[2])) : 'Never'}
                     </td>
                   ))}
                 </tr>
@@ -208,7 +212,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                 {/* Row: Monthly Break-even Month */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                   <td className="py-3 px-4 font-sans text-slate-700 dark:text-slate-300">
-                    Monthly break-even
+                    Sustained break-even
                   </td>
                   {scenarioColumns.map((sc) => (
                     <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
@@ -261,7 +265,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                   })}
                 </tr>
 
-                {/* Row: Discounted 5-Year Return (formerly NPV) */}
+                {/* Row: Discounted 5-Year Return */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                   <td className="py-3 px-4 font-sans text-slate-700 dark:text-slate-300">
                     Discounted 5-yr return

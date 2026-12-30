@@ -19,6 +19,7 @@ export type SavedScenario = {
 export type InputFieldDef = {
   key: keyof Inputs;
   label: string;
+  groupTitle: string;
   unit: string;
   min: number;
   max: number;
@@ -27,11 +28,22 @@ export type InputFieldDef = {
   helpText: string;
 };
 
+export type ChoiceFieldDef = {
+  key: keyof Inputs;
+  label: string;
+  groupTitle: string;
+  falseLabel: string;
+  trueLabel: string;
+  base: boolean;
+  helpText?: string;
+};
+
 export type InputCategory = {
   id: string;
   title: string;
   description: string;
   fields: InputFieldDef[];
+  choices?: ChoiceFieldDef[];
 };
 
 export type ViabilityTest = {
@@ -44,7 +56,7 @@ export type ViabilityTest = {
 };
 
 export type ProfitDriverItem = {
-  key: keyof Inputs;
+  key: string;
   label: string;
   direction: 'higher' | 'lower';
   currentValue: number;
@@ -79,7 +91,8 @@ export type ActualMonthData = {
   month: number;
   newPatients: number;
   visits: number;
-  nurses: number;
+  ft: number;
+  pt: number;
+  doctors: number;
   net: number;
 };
-

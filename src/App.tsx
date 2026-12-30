@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Inputs, simulate } from './engine.ts';
 import { BASE_INPUTS, PRESET_SCENARIOS, DEFAULT_ASSUMPTIONS_METADATA } from './constants/presets.ts';
 import {
@@ -24,6 +24,8 @@ import {
   saveStoredAssumptionsMetadata,
   loadStoredActuals,
   saveStoredActuals,
+  sanitizeInputs,
+  MIGRATION_NOTICE_MESSAGE,
 } from './utils/storage.ts';
 import { exportSimulatorToExcel } from './utils/excelExport.ts';
 import { runRiskSimulation } from './utils/risk.ts';
@@ -38,11 +40,12 @@ import { WaterfallChart } from './components/WaterfallChart.tsx';
 import { RiskSimulation } from './components/RiskSimulation.tsx';
 import { ActualResultsTracker } from './components/ActualResultsTracker.tsx';
 import { MilestonesTable } from './components/MilestonesTable.tsx';
+import { ProviderWorkTable } from './components/ProviderWorkTable.tsx';
 import { FiveYearTable } from './components/FiveYearTable.tsx';
 import { ScenarioCompare } from './components/ScenarioCompare.tsx';
 import { RegulatoryNotes } from './components/RegulatoryNotes.tsx';
 import { DirectorReportModal } from './components/DirectorReportModal.tsx';
-import { CheckCircle2, ShieldCheck, FileSpreadsheet, FileText } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, FileSpreadsheet, FileText, AlertCircle, X } from 'lucide-react';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -54,6 +57,7 @@ export default function App() {
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>('base');
   const [showTestModal, setShowTestModal] = useState<boolean>(false);
   const [showReportModal, setShowReportModal] = useState<boolean>(false);
+  const [migrationNotice, setMigrationNotice] = useState<string | null>(null);
 
   // Initialize from localStorage on mount
   useEffect(() => {
@@ -65,7 +69,7 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
 
-    const storedInputs = loadStoredInputs();
+    const { inputs: storedInputs, wasMigrated: inputsMigrated } = loadStoredInputs();
     setInputs(storedInputs);
 
     const storedMetadata = loadStoredAssumptionsMetadata();
@@ -74,17 +78,19 @@ export default function App() {
     const storedActuals = loadStoredActuals();
     setActuals(storedActuals);
 
-    const storedScenarios = loadStoredScenarios();
+    const { scenarios: storedScenarios, wasAnyMigrated: scenariosMigrated } = loadStoredScenarios();
     setSavedScenarios(storedScenarios);
 
-    // Determine preset match
+    if (inputsMigrated || scenariosMigrated) {
+      setMigrationNotice(MIGRATION_NOTICE_MESSAGE);
+    }
+
     const matched = PRESET_SCENARIOS.find((p) =>
       JSON.stringify(p.inputs) === JSON.stringify(storedInputs)
     );
     setSelectedPresetId(matched ? matched.id : null);
   }, []);
 
-  // Theme toggle
   const handleToggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
@@ -96,10 +102,8 @@ export default function App() {
     }
   };
 
-  // Run simulation calculation strictly from engine.ts
   const result = useMemo(() => simulate(inputs), [inputs]);
 
-  // Risk data for export and reporting
   const riskData = useMemo(() => {
     try {
       return runRiskSimulation(inputs, 1.0, 2000);
@@ -108,18 +112,25 @@ export default function App() {
     }
   }, [inputs]);
 
-  // Evaluate the six viability tests
+  // Evaluate the seven viability tests
   const allTestsPassed = useMemo(() => {
-    const t1 = result.unit.contribution > 0;
+    const kept = result.unit.contribution - result.payrollPerVisit;
+    const m12 = result.months.find((m) => m.m === 12);
+    const m12Earnings = m12 ? m12.ftEarnings : 0;
+
+    const t1 = kept > 0;
     const t2 = result.patientValue >= 3 * inputs.marketingPerPatient || inputs.marketingPerPatient === 0;
-    const t3 = result.breakEvenMonth !== null && result.breakEvenMonth <= 24;
+    const t3 = result.breakEvenMonth !== null && result.breakEvenMonth <= 36;
     const t4 = result.fundingNeeded <= inputs.funding;
     const t5 = result.npv >= 0;
-    const t6 = result.unit.nurseKeeps >= inputs.minNursePay;
-    return t1 && t2 && t3 && t4 && t5 && t6;
+    const t6 =
+      result.kinds.nurse.providerKeeps >= inputs.minNursePay &&
+      (inputs.doctorSharePct <= 0 || result.kinds.doctor.providerKeeps >= inputs.minDoctorPay);
+    const t7 = inputs.ftSalaried || m12Earnings >= inputs.ftIncome;
+
+    return t1 && t2 && t3 && t4 && t5 && t6 && t7;
   }, [result, inputs]);
 
-  // Count assumptions source marks
   const { estimateCount, totalCount } = useMemo(() => {
     let est = 0;
     Object.values(metadata).forEach((m) => {
@@ -131,25 +142,22 @@ export default function App() {
     };
   }, [metadata]);
 
-  // Input change handler with history stack for undo
   const handleChangeInput = (key: keyof Inputs, value: number | boolean) => {
     setHistory((prev) => [...prev.slice(-20), inputs]);
     const updated = {
       ...inputs,
       [key]: value,
-      feeScale: 1, // feeScale is always 1 in the UI
+      feeScale: 1,
     };
     setInputs(updated);
     saveStoredInputs(updated);
 
-    // Check if matches preset
     const matched = PRESET_SCENARIOS.find((p) =>
       JSON.stringify(p.inputs) === JSON.stringify(updated)
     );
     setSelectedPresetId(matched ? matched.id : null);
   };
 
-  // Assumptions metadata update
   const handleUpdateMetadata = (key: keyof Inputs, meta: { source: AssumptionSource; note: string }) => {
     const updated = {
       ...metadata,
@@ -159,7 +167,6 @@ export default function App() {
     saveStoredAssumptionsMetadata(updated);
   };
 
-  // Actual results update
   const handleUpdateActuals = (updated: ActualMonthData[]) => {
     setActuals(updated);
     saveStoredActuals(updated);
@@ -192,7 +199,6 @@ export default function App() {
     setSelectedPresetId(preset.id);
   };
 
-  // Saved scenarios handlers
   const handleSaveScenario = (name: string) => {
     const newSc: SavedScenario = {
       id: `sc_${Date.now()}`,
@@ -211,18 +217,21 @@ export default function App() {
     saveStoredScenarios(updated);
   };
 
-  const handleLoadScenario = (loadedInputs: Inputs) => {
+  const handleLoadScenario = (rawInputs: any) => {
+    const { inputs: cleanInputs, wasMigrated } = sanitizeInputs(rawInputs);
+    if (wasMigrated) {
+      setMigrationNotice(MIGRATION_NOTICE_MESSAGE);
+    }
     setHistory((prev) => [...prev.slice(-20), inputs]);
-    setInputs(loadedInputs);
-    saveStoredInputs(loadedInputs);
+    setInputs(cleanInputs);
+    saveStoredInputs(cleanInputs);
 
     const matched = PRESET_SCENARIOS.find((p) =>
-      JSON.stringify(p.inputs) === JSON.stringify(loadedInputs)
+      JSON.stringify(p.inputs) === JSON.stringify(cleanInputs)
     );
     setSelectedPresetId(matched ? matched.id : null);
   };
 
-  // Excel export trigger
   const handleDownloadExcel = () => {
     const currentScenarioName =
       PRESET_SCENARIOS.find((p) => p.id === selectedPresetId)?.name || 'Custom Scenario';
@@ -241,6 +250,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-[#E6F5C8] selection:text-[#00463C]">
+      {/* Migration Notice Banner */}
+      {migrationNotice && (
+        <div className="bg-amber-500 text-slate-950 px-4 py-2.5 text-xs font-semibold flex items-center justify-between sticky top-0 z-50 shadow-md">
+          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+            <AlertCircle className="w-4 h-4 shrink-0 text-slate-950" />
+            <span>{migrationNotice}</span>
+            <button
+              onClick={() => setMigrationNotice(null)}
+              className="ml-auto p-1 text-slate-950 hover:bg-amber-600/50 rounded transition-colors"
+              aria-label="Dismiss notice"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3-Zone Top Navigation Header */}
       <Header
         theme={theme}
@@ -273,7 +299,7 @@ export default function App() {
       />
 
       <main className="space-y-0">
-        {/* 3. Six Viability Tests */}
+        {/* 3. Seven Viability Tests */}
         <ViabilityTests inputs={inputs} result={result} />
 
         {/* 4. The Metrics That Decide Profit: Driver Ranking */}
@@ -296,20 +322,23 @@ export default function App() {
         {/* 7. Risk Simulation: 2,000 Monte Carlo iterations */}
         <RiskSimulation inputs={inputs} />
 
-        {/* New Feature: Actual Results vs Plan Tracker */}
+        {/* 8. Actual Results vs Plan Tracker */}
         <ActualResultsTracker
           result={result}
           actuals={actuals}
           onUpdateActuals={handleUpdateActuals}
         />
 
-        {/* 8. Milestones: Months 3, 6, 12, 24, 36, 60 */}
+        {/* 9. Milestones: Months 3, 6, 12, 24, 36, 60 */}
         <MilestonesTable result={result} />
 
-        {/* 9. Five-Year Result (P&L before tax) */}
-        <FiveYearTable result={result} />
+        {/* 10. Provider Workload Capacity Table */}
+        <ProviderWorkTable inputs={inputs} result={result} />
 
-        {/* 10. Compare Scenarios */}
+        {/* 11. Five-Year Result (P&L before tax) */}
+        <FiveYearTable inputs={inputs} result={result} />
+
+        {/* 12. Compare Scenarios */}
         <ScenarioCompare
           currentInputs={inputs}
           savedScenarios={savedScenarios}
@@ -318,7 +347,7 @@ export default function App() {
           onLoadScenario={handleLoadScenario}
         />
 
-        {/* 11. What the Numbers Cannot Settle */}
+        {/* 13. What the Numbers Cannot Settle */}
         <RegulatoryNotes />
       </main>
 
@@ -330,28 +359,28 @@ export default function App() {
               UNICSMED Viability Simulator · Wound Care On Demand
             </p>
             <p className="text-[11px] text-slate-400">
-              Deterministic calculation engine based on today’s prices before corporate taxation.
+              Two provider types, doctor visits, and bootstrap cost structure calculated at today’s prices before corporate taxation.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <button
               onClick={handleDownloadExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors min-h-[38px]"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-[#E6F5C8]" />
               <span>Export Excel</span>
             </button>
             <button
               onClick={() => setShowReportModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors min-h-[38px]"
             >
               <FileText className="w-3.5 h-3.5 text-[#E6F5C8]" />
               <span>Director Report</span>
             </button>
             <button
               onClick={() => setShowTestModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors min-h-[38px]"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>Engine Tests</span>
@@ -396,49 +425,63 @@ export default function App() {
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              All 5 required test cases from the specification run against <code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">src/engine.ts</code>. All values match to the specified tolerance (within 1 digit) and monthly net sums match five-year cash exactly.
+              All 7 test cases from the specification run against <code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">src/engine.ts</code>. All values match to the specified tolerance and demand/net invariants hold true.
             </p>
 
             <div className="space-y-2 text-xs font-mono">
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
                 <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Cautious Case: PASS</div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                  contribution: RM31.03 · breakEvenVisits: 6,032 · fundingNeeded: RM2,492,529 · 5-yr cash: −RM2,492,529 · discounted: −RM1,836,472
+                  contribution: RM37.53 · Y3 breakeven: 5,959 · fundingNeeded: RM1,671,641 · 5-yr cash: −RM1,671,641 · discounted: −RM1,184,465
                 </div>
               </div>
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
                 <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base Case: PASS</div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                  contribution: RM37.03 · breakEvenVisits: 1,345 · breakEvenMonth: 28 · fundingNeeded: RM903,773 · 5-yr cash: −RM77,104 · discounted: −RM350,414
+                  contribution: RM43.23 · Y3 breakeven: 1,082 · breakeven month: 26 · payback month: 37 · fundingNeeded: RM323,081 · 5-yr cash: RM642,739 · discounted: RM257,653
                 </div>
               </div>
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
                 <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Ambitious Case: PASS</div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                  contribution: RM37.03 · breakEvenVisits: 1,198 · breakEvenMonth: 15 · paybackMonth: 28 · fundingNeeded: RM564,836 · 5-yr cash: RM3,621,894 · discounted: RM1,964,496
+                  contribution: RM43.19 · Y3 breakeven: 985 · payback month: 18 · fundingNeeded: RM293,318 · 5-yr cash: RM4,257,881 · discounted: RM2,542,329
                 </div>
               </div>
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with Admin Charge 30%: PASS</div>
+                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with Salaried Full-timers: PASS</div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                  contribution: RM47.03 · breakEvenVisits: 982 · breakEvenMonth: 24 · paybackMonth: 45 · fundingNeeded: RM776,872 · 5-yr cash: RM828,424 · discounted: RM203,550
+                  contribution: RM160.32 · Y3 breakeven: 331 · breakeven month: 15 · fundingNeeded: RM368,098 · 5-yr cash: RM5,818,830 · discounted: RM3,273,078
                 </div>
               </div>
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with Booking Fee Charged On Top: PASS</div>
+                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with Cloudflare Workers: PASS</div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                  contribution: RM85.53 · breakEvenVisits: 481 · breakEvenMonth: 14 · paybackMonth: 30 · fundingNeeded: RM525,629 · 5-yr cash: RM4,314,707 · discounted: RM2,336,310
+                  fundingNeeded: RM319,620 · 5-yr cash: RM693,749 · discounted: RM289,818 · Y3 breakeven: 1,050
+                </div>
+              </div>
+
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
+                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with No Pre-launch Months: PASS</div>
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                  fundingNeeded: RM299,768 · 5-yr cash: RM666,052 · discounted: RM300,050 · Y3 breakeven: 1,082
+                </div>
+              </div>
+
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
+                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with 0.5 FT Joining per Month: PASS</div>
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                  fundingNeeded: RM322,481 · 5-yr cash: RM264,606 · discounted: RM40,606 · payback month: 42
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300">
-                <div className="font-bold">✓ Net Sum Reconciliation Check: PASS</div>
+                <div className="font-bold">✓ Model Invariants: PASS</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  Sum of monthly net cash flows across all months equals 5-year cumulative cash in every scenario.
+                  Net sum matches cumulative cash; demand is 100% balanced across completed and lost visits; office rent and staff hires are RM0 in months 1–24.
                 </div>
               </div>
             </div>

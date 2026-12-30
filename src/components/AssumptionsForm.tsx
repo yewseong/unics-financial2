@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Inputs } from '../engine.ts';
+import React, { useState, useMemo } from 'react';
+import { Inputs, simulate, hostingUsd } from '../engine.ts';
 import { INPUT_CATEGORIES } from '../constants/presets.ts';
 import { AssumptionsMetadataMap, AssumptionSource } from '../types.ts';
-import { RotateCcw, Undo2, HelpCircle, FileCheck, Tag, MessageSquare } from 'lucide-react';
+import { formatRM } from '../utils/format.ts';
+import { RotateCcw, Undo2, HelpCircle, Tag, Server, Check } from 'lucide-react';
 
 interface AssumptionsFormProps {
   inputs: Inputs;
@@ -33,8 +34,56 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
   const [openHelpKey, setOpenHelpKey] = useState<string | null>(null);
   const [openNoteKey, setOpenNoteKey] = useState<string | null>(null);
 
-  // Specialist share calculation
-  const specialistSharePct = Math.max(0, 100 - inputs.basicSharePct - inputs.advancedSharePct);
+  // Compute visits at Month 1, 36, 60 for hosting price comparison
+  const hostingComparison = useMemo(() => {
+    const sim = simulate(inputs);
+    const m1 = sim.months.find((m) => m.m === 1);
+    const m36 = sim.months.find((m) => m.m === 36);
+    const m60 = sim.months.find((m) => m.m === 60);
+
+    const m1Visits = m1?.visits ?? 0;
+    const m36Visits = m36?.visits ?? 0;
+    const m60Visits = m60?.visits ?? 0;
+
+    const m1Total = sim.months.filter((m) => m.m >= 1 && m.m <= 1).reduce((a, m) => a + m.visits, 0);
+    const m36Total = sim.months.filter((m) => m.m >= 1 && m.m <= 36).reduce((a, m) => a + m.visits, 0);
+    const m60Total = sim.months.filter((m) => m.m >= 1 && m.m <= 60).reduce((a, m) => a + m.visits, 0);
+
+    const renderM1 = hostingUsd({ ...inputs, useCloudflare: false }, m1Visits, m1Total);
+    const renderM36 = hostingUsd({ ...inputs, useCloudflare: false }, m36Visits, m36Total);
+    const renderM60 = hostingUsd({ ...inputs, useCloudflare: false }, m60Visits, m60Total);
+
+    const cfM1 = hostingUsd({ ...inputs, useCloudflare: true }, m1Visits, m1Total);
+    const cfM36 = hostingUsd({ ...inputs, useCloudflare: true }, m36Visits, m36Total);
+    const cfM60 = hostingUsd({ ...inputs, useCloudflare: true }, m60Visits, m60Total);
+
+    return [
+      {
+        month: 1,
+        visits: m1Visits,
+        renderUsd: renderM1,
+        renderRm: renderM1 * inputs.usdRate,
+        cfUsd: cfM1,
+        cfRm: cfM1 * inputs.usdRate,
+      },
+      {
+        month: 36,
+        visits: m36Visits,
+        renderUsd: renderM36,
+        renderRm: renderM36 * inputs.usdRate,
+        cfUsd: cfM36,
+        cfRm: cfM36 * inputs.usdRate,
+      },
+      {
+        month: 60,
+        visits: m60Visits,
+        renderUsd: renderM60,
+        renderRm: renderM60 * inputs.usdRate,
+        cfUsd: cfM60,
+        cfRm: cfM60 * inputs.usdRate,
+      },
+    ];
+  }, [inputs]);
 
   const handleFieldChange = (key: keyof Inputs, rawValue: number) => {
     // Basic & Advanced mutual balancing rule:
@@ -72,7 +121,6 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
   return (
     <section id="assumptions" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-slate-200 dark:border-slate-800">
       <div className="space-y-6">
-        
         {/* Header with Undo and Reset */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -80,7 +128,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
               Set the Assumptions & Evidentiary Source
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Adjust parameters and mark every input as an Estimate, Quote received, or Pilot result with reference notes.
+              Adjust parameters across all 12 operational groups. Mark each input as an Estimate, Quote received, or Pilot result with reference notes.
             </p>
           </div>
 
@@ -108,7 +156,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
           </div>
         </div>
 
-        {/* Category Filter Pills / Tabs */}
+        {/* Category Filter Pills */}
         <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/60 rounded-xl overflow-x-auto">
           <button
             onClick={() => setActiveCategory('all')}
@@ -118,7 +166,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            All Categories
+            All 12 Groups
           </button>
           {INPUT_CATEGORIES.map((cat) => (
             <button
@@ -135,7 +183,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
           ))}
         </div>
 
-        {/* Input Groups */}
+        {/* 12 Input Groups */}
         <div className="space-y-8">
           {INPUT_CATEGORIES.map((category) => {
             if (activeCategory !== 'all' && activeCategory !== category.id) return null;
@@ -156,6 +204,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
 
                 {/* Grid of Inputs */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {/* Numeric Fields */}
                   {category.fields.map((field) => {
                     const curValue = inputs[field.key] as number;
                     const isHelpOpen = openHelpKey === field.key;
@@ -167,12 +216,15 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                         key={field.key}
                         className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/60 space-y-2.5"
                       >
-                        {/* Label + Help trigger */}
+                        {/* Group qualified title & Label */}
                         <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
-                          <label htmlFor={`input-${field.key}`} className="flex items-center gap-1.5 cursor-pointer">
-                            <span className="font-semibold">{field.label}</span>
+                          <label htmlFor={`input-${field.key}`} className="flex flex-col cursor-pointer">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
+                              {field.groupTitle}
+                            </span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">{field.label}</span>
                           </label>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 self-start">
                             <span className="text-[11px] font-mono text-slate-400">
                               [{field.min} - {field.max}{field.unit ? ` ${field.unit}` : ''}]
                             </span>
@@ -240,7 +292,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                           </div>
                         )}
 
-                        {/* Source Mark Selector (Estimate / Quote / Pilot) */}
+                        {/* Source Mark Selector */}
                         <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
@@ -258,7 +310,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                                     className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
                                       isSelected
                                         ? opt.activeClass
-                                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300'
                                     }`}
                                   >
                                     {opt.label}
@@ -268,183 +320,148 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                             </div>
                           </div>
 
-                          {/* Short Note input */}
-                          <div className="flex items-center gap-1">
+                          {/* Reference note text field */}
+                          {isNoteOpen ? (
                             <input
                               type="text"
-                              placeholder="Add rationale/quote note..."
                               value={meta.note}
+                              placeholder="Add clinical quote / reference notes..."
                               onChange={(e) => handleSetNote(field.key, e.target.value)}
-                              className="w-full px-2 py-1 text-[11px] rounded border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 placeholder:text-slate-400 outline-none focus:border-emerald-600"
+                              className="w-full text-[11px] px-2 py-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-[#00463C]"
                             />
-                          </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setOpenNoteKey(field.key)}
+                              className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
+                            >
+                              + Add reference note
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Choice / Boolean Fields */}
+                  {category.choices?.map((choice) => {
+                    const curValue = Boolean(inputs[choice.key]);
+                    const meta = metadata[choice.key] || { source: 'Estimate', note: '' };
+
+                    return (
+                      <div
+                        key={choice.key}
+                        className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/60 space-y-3 flex flex-col justify-between"
+                      >
+                        <div className="space-y-1">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
+                            {choice.groupTitle}
+                          </span>
+                          <h4 className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                            {choice.label}
+                          </h4>
+                          {choice.helpText && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {choice.helpText}
+                            </p>
+                          )}
                         </div>
 
+                        {/* Choice Segmented Switch */}
+                        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/80 dark:bg-slate-800 rounded-lg">
+                          <button
+                            type="button"
+                            onClick={() => onChangeInput(choice.key, false)}
+                            className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] ${
+                              !curValue
+                                ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                            }`}
+                          >
+                            {!curValue && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                            <span>{choice.falseLabel}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onChangeInput(choice.key, true)}
+                            className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] ${
+                              curValue
+                                ? 'bg-[#00463C] text-white shadow-xs dark:bg-[#E6F5C8] dark:text-[#00463C]'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                            }`}
+                          >
+                            {curValue && <Check className="w-3.5 h-3.5" />}
+                            <span>{choice.trueLabel}</span>
+                          </button>
+                        </div>
+
+                        {/* Source Tag */}
+                        <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <Tag className="w-3 h-3" />
+                            <span>Source:</span>
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {SOURCE_OPTIONS.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleSetSource(choice.key, opt.id)}
+                                className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
+                                  meta.source === opt.id
+                                    ? opt.activeClass
+                                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Special 3-Tier Distribution Visualization in Prices group */}
-                {category.id === 'prices' && (
-                  <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
-                      <span>Follow-up Tiers Split (Specialist is remainder: {specialistSharePct}%)</span>
-                      <span className="text-[11px] text-slate-500">Must total 100%</span>
+                {/* Hosting Price Comparison Card under Group 9 */}
+                {category.id === 'hosting' && (
+                  <div className="mt-6 p-4 rounded-xl border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Server className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
+                      <h4 className="font-heading font-bold text-sm text-emerald-900 dark:text-emerald-200">
+                        Published Infrastructure Cost Comparison (Render vs Cloudflare)
+                      </h4>
                     </div>
+                    <p className="text-xs text-emerald-800/90 dark:text-emerald-300/80">
+                      Monthly hosting bills under published pricing (Render container services + managed Postgres vs Cloudflare Workers + R2 + D1/Hyperdrive), including {inputs.otherSoftwareUsd} USD other software.
+                    </p>
 
-                    {/* Progress Bar Split */}
-                    <div className="h-4 w-full bg-slate-200 dark:bg-slate-700 rounded-md overflow-hidden flex font-mono text-[10px] font-bold text-white text-center leading-4">
-                      <div
-                        className="bg-emerald-700 transition-all"
-                        style={{ width: `${inputs.basicSharePct}%` }}
-                        title={`Basic: ${inputs.basicSharePct}%`}
-                      >
-                        {inputs.basicSharePct >= 15 ? `Basic ${inputs.basicSharePct}%` : ''}
-                      </div>
-                      <div
-                        className="bg-emerald-500 transition-all"
-                        style={{ width: `${inputs.advancedSharePct}%` }}
-                        title={`Advanced: ${inputs.advancedSharePct}%`}
-                      >
-                        {inputs.advancedSharePct >= 15 ? `Adv ${inputs.advancedSharePct}%` : ''}
-                      </div>
-                      <div
-                        className="bg-teal-600 transition-all"
-                        style={{ width: `${specialistSharePct}%` }}
-                        title={`Specialist: ${specialistSharePct}%`}
-                      >
-                        {specialistSharePct >= 15 ? `Spec ${specialistSharePct}%` : ''}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                      <span>Basic ({inputs.basicSharePct}%)</span>
-                      <span>Advanced ({inputs.advancedSharePct}%)</span>
-                      <span>Specialist ({specialistSharePct}%)</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Two Options in Prices Group */}
-                {category.id === 'prices' && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    {/* Option 1: bookingFeeOnTop */}
-                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                          RM50 Booking Fee Treatment
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {SOURCE_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleSetSource('bookingFeeOnTop', opt.id)}
-                              className={`px-1.5 py-0.5 text-[9px] font-semibold rounded border transition-colors ${
-                                metadata.bookingFeeOnTop?.source === opt.id
-                                  ? opt.activeClass
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                      {hostingComparison.map((hc) => (
+                        <div
+                          key={hc.month}
+                          className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between text-xs border-b border-slate-100 dark:border-slate-800 pb-1 font-semibold text-slate-700 dark:text-slate-300">
+                            <span>Month {hc.month}</span>
+                            <span className="text-slate-500 font-mono text-[11px]">{Math.round(hc.visits)} visits</span>
+                          </div>
+                          <div className="text-xs space-y-1 font-mono">
+                            <div className="flex justify-between items-center">
+                              <span className="text-slate-500 font-sans">Render:</span>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                ${hc.renderUsd.toFixed(1)} <span className="text-slate-400">({formatRM(hc.renderRm)})</span>
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-slate-500 font-sans">Cloudflare:</span>
+                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                ${hc.cfUsd.toFixed(1)} <span className="text-emerald-500/70">({formatRM(hc.cfRm)})</span>
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Spec base case credits the RM50 upfront booking fee against patient bill.
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => onChangeInput('bookingFeeOnTop', false)}
-                          className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all text-center min-h-[44px] flex items-center justify-center ${
-                            !inputs.bookingFeeOnTop
-                              ? 'bg-[#00463C] text-white border-[#00463C] dark:bg-[#E6F5C8] dark:text-[#00463C] dark:border-[#E6F5C8] font-bold shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          Credited against bill
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onChangeInput('bookingFeeOnTop', true)}
-                          className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all text-center min-h-[44px] flex items-center justify-center ${
-                            inputs.bookingFeeOnTop
-                              ? 'bg-[#00463C] text-white border-[#00463C] dark:bg-[#E6F5C8] dark:text-[#00463C] dark:border-[#E6F5C8] font-bold shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          Charged on top
-                        </button>
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Booking deposit note..."
-                        value={metadata.bookingFeeOnTop?.note || ''}
-                        onChange={(e) => handleSetNote('bookingFeeOnTop', e.target.value)}
-                        className="w-full px-2 py-1 text-[11px] rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 outline-none"
-                      />
-                    </div>
-
-                    {/* Option 2: chargeOnConsumables */}
-                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                          Admin Charge on Consumables
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {SOURCE_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleSetSource('chargeOnConsumables', opt.id)}
-                              className={`px-1.5 py-0.5 text-[9px] font-semibold rounded border transition-colors ${
-                                metadata.chargeOnConsumables?.source === opt.id
-                                  ? opt.activeClass
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Apply the platform admin charge % to dressings and wound products.
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => onChangeInput('chargeOnConsumables', false)}
-                          className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all text-center min-h-[44px] flex items-center justify-center ${
-                            !inputs.chargeOnConsumables
-                              ? 'bg-[#00463C] text-white border-[#00463C] dark:bg-[#E6F5C8] dark:text-[#00463C] dark:border-[#E6F5C8] font-bold shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          No (Service fee only)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onChangeInput('chargeOnConsumables', true)}
-                          className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all text-center min-h-[44px] flex items-center justify-center ${
-                            inputs.chargeOnConsumables
-                              ? 'bg-[#00463C] text-white border-[#00463C] dark:bg-[#E6F5C8] dark:text-[#00463C] dark:border-[#E6F5C8] font-bold shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          Yes (Charge on supplies)
-                        </button>
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Commission on supplies note..."
-                        value={metadata.chargeOnConsumables?.note || ''}
-                        onChange={(e) => handleSetNote('chargeOnConsumables', e.target.value)}
-                        className="w-full px-2 py-1 text-[11px] rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 outline-none"
-                      />
+                      ))}
                     </div>
                   </div>
                 )}

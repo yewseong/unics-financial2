@@ -1,7 +1,7 @@
 import React from 'react';
 import { Inputs } from '../engine.ts';
 import { SimulationResult, ViabilityTest } from '../types.ts';
-import { formatRM, formatNumber } from '../utils/format.ts';
+import { formatRM } from '../utils/format.ts';
 import { CheckCircle2, XCircle } from 'lucide-react';
 
 interface ViabilityTestsProps {
@@ -13,37 +13,51 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
   inputs,
   result,
 }) => {
+  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
+  const m12 = result.months.find((m) => m.m === 12);
+  const m12Earnings = m12 ? m12.ftEarnings : 0;
+
+  const test1Passed = keptPerVisit > 0;
+  const test2Passed = result.patientValue >= 3 * inputs.marketingPerPatient || inputs.marketingPerPatient === 0;
+  const test3Passed = result.breakEvenMonth !== null && result.breakEvenMonth <= 36;
+  const test4Passed = result.fundingNeeded <= inputs.funding;
+  const test5Passed = result.npv >= 0;
+  const nursePayPass = result.kinds.nurse.providerKeeps >= inputs.minNursePay;
+  const docPayPass = inputs.doctorSharePct <= 0 || result.kinds.doctor.providerKeeps >= inputs.minDoctorPay;
+  const test6Passed = nursePayPass && docPayPass;
+  const test7Passed = inputs.ftSalaried || m12Earnings >= inputs.ftIncome;
+
   const tests: ViabilityTest[] = [
     {
       id: 'test-1',
       title: 'Each visit makes money',
-      passed: result.unit.contribution > 0,
-      actualText: `${formatRM(result.unit.contribution)} kept per visit`,
+      passed: test1Passed,
+      actualText: `${formatRM(keptPerVisit)} kept per visit`,
       targetText: 'Threshold: > RM0',
-      explanation: 'Platform earns positive contribution margin on each completed patient visit after direct expenses.',
+      explanation: 'Platform keeps positive net margin per visit (covering provider pay, travel and salaried payroll if employed).',
     },
     {
       id: 'test-2',
       title: 'A patient is worth at least 3 times the cost to win them',
-      passed: result.patientValue >= 3 * inputs.marketingPerPatient || inputs.marketingPerPatient === 0,
+      passed: test2Passed,
       actualText: inputs.marketingPerPatient === 0
-        ? `${formatRM(result.patientValue)} per patient (No acquisition cost)`
+        ? `${formatRM(result.patientValue)} value per patient (No acquisition cost)`
         : `${formatRM(result.patientValue)} value vs ${formatRM(3 * inputs.marketingPerPatient)} (3× ${formatRM(inputs.marketingPerPatient)} marketing)`,
       targetText: inputs.marketingPerPatient === 0 ? 'Cost is RM0' : 'Value ≥ 3× marketing cost',
       explanation: 'Patient cumulative lifetime margin comfortably covers patient acquisition advertising and referral costs.',
     },
     {
       id: 'test-3',
-      title: 'Monthly break-even within 24 months of launch',
-      passed: result.breakEvenMonth !== null && result.breakEvenMonth <= 24,
-      actualText: result.breakEvenMonth !== null ? `Month ${result.breakEvenMonth} of operations` : 'Never reaches monthly profit',
-      targetText: 'Target: Month 24 or sooner',
-      explanation: 'Platform achieves monthly operating profitability within the first two operating years.',
+      title: 'Monthly break-even within 36 months of launch',
+      passed: test3Passed,
+      actualText: `First profit: ${result.firstProfitMonth ? `Month ${result.firstProfitMonth}` : 'Never'} · Break-even: ${result.breakEvenMonth ? `Month ${result.breakEvenMonth}` : 'Never'}`,
+      targetText: 'Target: Month 36 or sooner',
+      explanation: 'Platform achieves monthly profitability and never drops back into negative monthly net after Month 36.',
     },
     {
       id: 'test-4',
       title: 'The money committed covers the deepest point',
-      passed: result.fundingNeeded <= inputs.funding,
+      passed: test4Passed,
       actualText: `${formatRM(result.fundingNeeded)} deepest deficit vs ${formatRM(inputs.funding)} committed`,
       targetText: 'Committed funds ≥ required peak cash',
       explanation: 'Committed investment pool covers the cumulative startup losses and working capital dip.',
@@ -51,18 +65,30 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
     {
       id: 'test-5',
       title: 'Beats the required yearly return',
-      passed: result.npv >= 0,
+      passed: test5Passed,
       actualText: `${formatRM(result.npv)} value created above the ${inputs.requiredReturnPct}% yearly return`,
       targetText: 'Discounted return ≥ RM0',
       explanation: 'The discounted 5-year future cash flows clear UNICSMED’s required hurdle rate of capital.',
     },
     {
       id: 'test-6',
-      title: 'Nurses earn enough to stay',
-      passed: result.unit.nurseKeeps >= inputs.minNursePay,
-      actualText: `${formatRM(result.unit.nurseKeeps)} nurse take-home vs ${formatRM(inputs.minNursePay)} required minimum`,
-      targetText: 'Nurse take-home ≥ minimum wage expectation',
-      explanation: 'Net nurse earnings per visit remain competitive with private hospital hourly rates to retain freelancers.',
+      title: 'Providers earn enough to stay',
+      passed: test6Passed,
+      actualText: `Nurse: ${formatRM(result.kinds.nurse.providerKeeps)} vs ${formatRM(inputs.minNursePay)} min${
+        inputs.doctorSharePct > 0 ? ` · Doctor: ${formatRM(result.kinds.doctor.providerKeeps)} vs ${formatRM(inputs.minDoctorPay)} min` : ''
+      }`,
+      targetText: 'Provider take-home ≥ minimum earnings expectation',
+      explanation: 'Net earnings per visit remain competitive with private clinics and hospitals to retain providers.',
+    },
+    {
+      id: 'test-7',
+      title: 'Full-time earnings are realistic by month 12',
+      passed: test7Passed,
+      actualText: inputs.ftSalaried
+        ? `Salaried at ${formatRM(inputs.ftIncome)}/month (Passes automatically)`
+        : `${formatRM(m12Earnings)}/mo in Month 12 vs target ${formatRM(inputs.ftIncome)}/mo`,
+      targetText: inputs.ftSalaried ? 'Fixed salary model' : `M12 earnings ≥ ${formatRM(inputs.ftIncome)}/mo`,
+      explanation: 'Full-timers generate sufficient visit volume by month 12 to match or exceed their baseline income target.',
     },
   ];
 
@@ -74,7 +100,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Six Viability Tests
+              Seven Viability Tests
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
               Objective operational and financial hurdles UNICSMED must satisfy before proceeding to platform launch.
@@ -82,19 +108,19 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
           </div>
 
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className={passCount === 6 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}>
-              {passCount} of 6 Tests Passing
+            <span className={passCount === 7 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}>
+              {passCount} of 7 Tests Passing
             </span>
             <div className="w-24 h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all ${passCount === 6 ? 'bg-emerald-600 dark:bg-emerald-400' : passCount >= 4 ? 'bg-amber-500' : 'bg-[#FF6F59]'}`}
-                style={{ width: `${(passCount / 6) * 100}%` }}
+                className={`h-full transition-all ${passCount === 7 ? 'bg-emerald-600 dark:bg-emerald-400' : passCount >= 5 ? 'bg-amber-500' : 'bg-[#FF6F59]'}`}
+                style={{ width: `${(passCount / 7) * 100}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* 6 Cards Grid */}
+        {/* 7 Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {tests.map((test, index) => {
             return (
@@ -129,14 +155,14 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 font-mono text-xs space-y-1">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-slate-400 font-sans">Outcome:</span>
+                  <div className="flex justify-between items-baseline gap-2">
+                    <span className="text-slate-400 font-sans shrink-0">Outcome:</span>
                     <span className={`font-semibold text-right ${test.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'}`}>
                       {test.actualText}
                     </span>
                   </div>
-                  <div className="flex justify-between items-baseline text-[11px] text-slate-400 dark:text-slate-500 font-sans">
-                    <span>Target rule:</span>
+                  <div className="flex justify-between items-baseline text-[11px] text-slate-400 dark:text-slate-500 font-sans gap-2">
+                    <span className="shrink-0">Target rule:</span>
                     <span className="text-right">{test.targetText}</span>
                   </div>
                 </div>

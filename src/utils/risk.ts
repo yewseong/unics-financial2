@@ -30,7 +30,7 @@ export function runRiskSimulation(
   uncertaintyMultiplier: number = 1.0,
   simCount: number = 2000
 ): RiskResult {
-  // Fixed seed ensures identical results for identical inputs
+  // Fixed seed ensures reproducible results for the same base inputs
   const rng = mulberry32(19840924);
   const cashOutcomes: number[] = new Array(simCount);
   let positiveCount = 0;
@@ -42,13 +42,17 @@ export function runRiskSimulation(
     const maxPatientsFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
     const growthPctFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
     const visitsPerPatientFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
-    const nursesJoiningFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
-    const visitsPerNurseFactor = sampleTriangular(rng, 0.30, 0.30, uncertaintyMultiplier);
+    const ftJoiningFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
+    const ptJoiningFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
+    const ftVisitsFactor = sampleTriangular(rng, 0.30, 0.20, uncertaintyMultiplier);
+    const ptVisitsFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
     const marketingFactor = sampleTriangular(rng, 0.20, 0.50, uncertaintyMultiplier);
-    const teamFactor = sampleTriangular(rng, 0.10, 0.35, uncertaintyMultiplier);
+    const hirePayFactor = sampleTriangular(rng, 0.10, 0.30, uncertaintyMultiplier);
     const buildFactor = sampleTriangular(rng, 0.10, 0.50, uncertaintyMultiplier);
+    const otherRunningFactor = sampleTriangular(rng, 0.10, 0.50, uncertaintyMultiplier);
     const legalFactor = sampleTriangular(rng, 0.10, 0.60, uncertaintyMultiplier);
     const preLaunchFactor = sampleTriangular(rng, 0.10, 0.80, uncertaintyMultiplier);
+    const sharedTeamFactor = sampleTriangular(rng, 0.10, 0.40, uncertaintyMultiplier);
 
     const perturbed: Inputs = {
       ...base,
@@ -57,13 +61,21 @@ export function runRiskSimulation(
       maxPatients: Math.max(10, base.maxPatients * maxPatientsFactor),
       growthPct: Math.max(0, base.growthPct * growthPctFactor),
       visitsPerPatient: Math.max(1, base.visitsPerPatient * visitsPerPatientFactor),
-      nursesJoining: Math.max(0, base.nursesJoining * nursesJoiningFactor),
-      visitsPerNurse: Math.max(1, base.visitsPerNurse * visitsPerNurseFactor),
+      ftJoining: Math.max(0, base.ftJoining * ftJoiningFactor),
+      ptJoining: Math.max(0, base.ptJoining * ptJoiningFactor),
+      ftVisits: Math.max(1, base.ftVisits * ftVisitsFactor),
+      ptVisits: Math.max(1, base.ptVisits * ptVisitsFactor),
       marketingPerPatient: Math.max(0, base.marketingPerPatient * marketingFactor),
-      team: Math.max(0, base.team * teamFactor),
+      hirePay: Math.max(0, base.hirePay * hirePayFactor),
       build: Math.max(0, base.build * buildFactor),
+      otherRunning: Math.max(0, base.otherRunning * otherRunningFactor),
       legal: Math.max(0, base.legal * legalFactor),
       preLaunchMonths: Math.max(0, Math.round(base.preLaunchMonths * preLaunchFactor)),
+      teamY1: Math.max(0, Math.round(base.teamY1 * sharedTeamFactor)),
+      teamY2: Math.max(0, Math.round(base.teamY2 * sharedTeamFactor)),
+      teamY3: Math.max(0, Math.round(base.teamY3 * sharedTeamFactor)),
+      teamY4: Math.max(0, Math.round(base.teamY4 * sharedTeamFactor)),
+      teamY5: Math.max(0, Math.round(base.teamY5 * sharedTeamFactor)),
     };
 
     const sim = simulate(perturbed);

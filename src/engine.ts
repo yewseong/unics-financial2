@@ -1,99 +1,185 @@
 export type Inputs = {
+  // Prices
   basicFee: number; advancedFee: number; specialistFee: number; assessmentFee: number;
   basicSharePct: number; advancedSharePct: number; adminChargePct: number; minNursePay: number;
-  startPatients: number; growthPct: number; maxPatients: number; visitsPerPatient: number;
-  visitsPerMonth: number; marketingPerPatient: number; lateCancelPct: number;
-  startNurses: number; nursesJoining: number; nursesLeavingPct: number; visitsPerNurse: number; onboardingCost: number;
-  consumables: number; boughtViaUnicsmedPct: number; productMarginPct: number; shippingPct: number;
-  gatewayPct: number; gatewayFlat: number; messaging: number; insurance: number; refundPct: number; supportPer1000: number;
-  team: number; cloud: number; overhead: number; penTest: number; build: number; legal: number;
-  preLaunchMonths: number; funding: number; requiredReturnPct: number;
   bookingFeeOnTop: boolean; chargeOnConsumables: boolean;
-  feeScale: number; // always 1 in the UI; used by sensitivity and risk runs to scale all four fees
+  // Doctor visits
+  doctorSharePct: number; doctorFee: number; doctorChargePct: number; minDoctorPay: number;
+  // Demand
+  startPatients: number; growthPct: number; maxPatients: number; visitsPerPatient: number; visitsPerMonth: number;
+  officeHoursPct: number; marketingPerPatient: number; lateCancelPct: number;
+  // Full-time providers (not doctors)
+  ftStart: number; ftJoining: number; ftLeavingPct: number; ftVisits: number; ftIncome: number; ftSalaried: boolean; travelPay: number;
+  // Part-time providers, after work hours
+  ptStart: number; ptJoining: number; ptLeavingPct: number; ptVisits: number;
+  docStart: number; docJoining: number; docLeavingPct: number; docVisits: number;
+  onboardingCost: number;
+  // Products
+  consumables: number; boughtViaUnicsmedPct: number; productMarginPct: number; shippingPct: number;
+  // Cost of each visit
+  gatewayPct: number; gatewayFlat: number; messaging: number; insurance: number; refundPct: number;
+  // People and office
+  teamY1: number; teamY2: number; teamY3: number; teamY4: number; teamY5: number;
+  visitsPerHire: number; hirePay: number; firstHireMonth: number; employerPct: number;
+  officeRent: number; officeSetup: number; officeStartMonth: number; otherRunning: number;
+  // Hosting
+  useCloudflare: boolean; usdRate: number; mbPerVisit: number; otherSoftwareUsd: number;
+  // Launch and funding
+  penTest: number; build: number; legal: number; preLaunchMonths: number; funding: number; requiredReturnPct: number;
+  feeScale: number; // always 1 in the UI; used by sensitivity and risk runs to scale every fee
 };
 
 export type Month = {
-  m: number; newPatients: number; demand: number; visits: number; nurses: number; utilisation: number;
-  billings: number; income: number; visitCosts: number; marketing: number; fixed: number; net: number; cumulative: number;
+  m: number; newPatients: number; demand: number; visits: number;
+  ftVisits: number; ptVisits: number; docVisits: number; lostOfficeHours: number; lostAfterHours: number; lostDoctor: number;
+  ft: number; pt: number; doctors: number; ftBooked: number; ptBooked: number; docBooked: number; ftEarnings: number;
+  hires: number; team: number; office: number; hosting: number; other: number; ftPayroll: number; oneOff: number;
+  billings: number; income: number; visitCosts: number; marketing: number; net: number; cumulative: number;
 };
 
 const BOOKING_FEE = 50;
 const FORFEIT_SHARE = 0.5; // UNICSMED's half of a forfeited booking fee
 
-export function unitEconomics(s: Inputs) {
+// One visit. 'nurse' = paid per visit, 'doctor' = part-time doctor, 'salaried' = employed full-time provider
+export function visitEconomics(s: Inputs, kind: 'nurse' | 'doctor' | 'salaried') {
   const basic = Math.min(100, s.basicSharePct) / 100;
   const advanced = Math.min(1 - basic, s.advancedSharePct / 100);
-  const followUpFee = (basic * s.basicFee + advanced * s.advancedFee + (1 - basic - advanced) * s.specialistFee) * s.feeScale;
+  const followUp = basic * s.basicFee + advanced * s.advancedFee + (1 - basic - advanced) * s.specialistFee;
   const v = Math.max(1, s.visitsPerPatient);
-  const avgFee = (s.assessmentFee * s.feeScale + followUpFee * (v - 1)) / v;
-  const charge = s.adminChargePct / 100;
+  const fee = (kind === 'doctor' ? s.doctorFee : (s.assessmentFee + followUp * (v - 1)) / v) * s.feeScale;
+  const charge = kind === 'salaried' ? 1 : (kind === 'doctor' ? s.doctorChargePct : s.adminChargePct) / 100;
   const onTop = s.bookingFeeOnTop ? BOOKING_FEE : 0;
-  const patientPays = avgFee + s.consumables + onTop;
-  const commission = avgFee * charge + (s.chargeOnConsumables ? s.consumables * charge : 0);
-  const productMargin = s.consumables * (s.boughtViaUnicsmedPct / 100) * (s.productMarginPct - s.shippingPct) / 100;
-  const late = s.lateCancelPct / 100;
+  const patientPays = fee + s.consumables + onTop;
+  const commission = fee * charge + (s.chargeOnConsumables && kind !== 'salaried' ? s.consumables * charge : 0);
+  const bought = kind === 'salaried' ? 1 : s.boughtViaUnicsmedPct / 100;
+  const productMargin = s.consumables * bought * (s.productMarginPct - s.shippingPct) / 100;
+  const late = Math.min(0.95, s.lateCancelPct / 100);
   const latePerVisit = late / (1 - late); // late cancellations per completed visit
   const forfeitGross = latePerVisit * BOOKING_FEE * FORFEIT_SHARE;
   const forfeitNet = forfeitGross - latePerVisit * (BOOKING_FEE * s.gatewayPct / 100 + s.gatewayFlat);
   const gateway = patientPays * s.gatewayPct / 100 + 2 * s.gatewayFlat; // booking fee, then balance
   const refunds = patientPays * s.refundPct / 100;
-  const support = s.supportPer1000 / 1000;
-  const contribution = commission + productMargin + onTop + forfeitNet - gateway - refunds - s.messaging - s.insurance - support;
+  const travel = kind === 'salaried' ? s.travelPay : 0; // self-employed providers pay their own travel
+  const contribution = commission + productMargin + onTop + forfeitNet - gateway - refunds - s.messaging - s.insurance - travel;
   const income = commission + productMargin + onTop + forfeitGross;
-  const nurseKeeps = avgFee - commission;
-  return { avgFee, patientPays, commission, productMargin, forfeitNet, gateway, refunds, support, contribution, income, nurseKeeps };
+  return { fee, patientPays, commission, productMargin, forfeitNet, gateway, refunds, travel, contribution, income, providerKeeps: fee - commission };
+}
+
+// Monthly hosting bill in US dollars, from the providers' published prices (30 Dec 2026)
+export function hostingUsd(s: Inputs, visits: number, totalVisits: number) {
+  const storedGb = totalVisits * s.mbPerVisit / 1000;
+  const photos = Math.max(0, storedGb - 10) * 0.0185; // Cloudflare R2, first 10 GB free, for either host
+  let base: number;
+  if (s.useCloudflare) {
+    const requestsM = visits * 500 / 1e6, cpuM = visits * 5000 / 1e6; // assumed 500 requests of 10 ms per visit
+    base = 5 + Math.max(0, requestsM - 10) * 0.30 + Math.max(0, cpuM - 30) * 0.02;
+  } else if (visits < 500) base = 25 + 25 + 19;      // Pro workspace, 1 web service (1c-2g), Postgres 0.5c-1g
+  else if (visits < 2000) base = 25 + 2 * 25 + 55 + 10; // 2 web services, Postgres 1c-4g, Key Value 256mb
+  else base = 25 + 2 * 85 + 100 + 20;                // 2 web services (2c-4g), Postgres 2c-8g, Key Value 1g
+  return base + photos + s.otherSoftwareUsd;
 }
 
 export function simulate(s: Inputs) {
-  const unit = unitEconomics(s);
+  const kinds = { nurse: visitEconomics(s, 'nurse'), doctor: visitEconomics(s, 'doctor'), salaried: visitEconomics(s, 'salaried') };
+  const ftUnit = s.ftSalaried ? kinds.salaried : kinds.nurse;
   const v = Math.max(1, s.visitsPerPatient);
   const perMonth = Math.max(1, s.visitsPerMonth);
   const cohortMonths = Math.ceil(v / perMonth);
-  const fixedMonthly = s.team + s.cloud + s.overhead + s.penTest / 12;
+  const onCost = 1 + s.employerPct / 100; // EPF, SOCSO and EIS paid by the employer
+  const teamPay = [s.teamY1, s.teamY2, s.teamY3, s.teamY4, s.teamY5].map(x => x * onCost);
+  const steady = s.otherRunning + s.penTest / 12;
   const discount = Math.pow(1 + s.requiredReturnPct / 100, 1 / 12);
-  const oneOff = s.build + s.legal + s.penTest + s.startNurses * s.onboardingCost;
+  const oneOff = s.build + s.legal + s.penTest + (s.ftStart + s.ptStart + s.docStart) * s.onboardingCost;
+  const joinCost = (s.ftJoining + s.ptJoining + s.docJoining) * s.onboardingCost;
   const months: Month[] = [];
   const arrivals: number[] = [];
   let cumulative = 0, npv = 0, lowest = 0, lowestMonth = 0, k = 0;
-  let breakEvenMonth: number | null = null, paybackMonth: number | null = null;
+  let breakEvenMonth: number | null = null, paybackMonth: number | null = null, firstProfitMonth: number | null = null;
 
-  const record = (row: Omit<Month, 'cumulative'>) => {
-    cumulative += row.net;
-    npv += row.net / Math.pow(discount, k++);
+  const record = (row: Omit<Month, 'cumulative' | 'net'>) => {
+    const net = row.income - row.visitCosts - row.marketing - row.team - row.office - row.hosting - row.other - row.ftPayroll - row.oneOff;
+    cumulative += net;
+    npv += net / Math.pow(discount, k++);
     if (cumulative < lowest) { lowest = cumulative; lowestMonth = row.m; }
-    months.push({ ...row, cumulative });
+    months.push({ ...row, net, cumulative });
+    return net;
   };
 
-  if (s.preLaunchMonths < 1) { cumulative = -oneOff; npv = -oneOff; lowest = -oneOff; }
-  for (let i = 0; i < s.preLaunchMonths; i++) {
-    const fixed = fixedMonthly / 2 + (i === 0 ? oneOff : 0); // half of running costs before launch
-    record({ m: i - s.preLaunchMonths + 1, newPatients: 0, demand: 0, visits: 0, nurses: 0, utilisation: 0,
-      billings: 0, income: 0, visitCosts: 0, marketing: 0, fixed, net: -fixed });
+  const none = { newPatients: 0, demand: 0, visits: 0, ftVisits: 0, ptVisits: 0, docVisits: 0, lostOfficeHours: 0, lostAfterHours: 0,
+    lostDoctor: 0, ft: 0, pt: 0, doctors: 0, ftBooked: 0, ptBooked: 0, docBooked: 0, ftEarnings: 0, hires: 0, office: 0, ftPayroll: 0,
+    billings: 0, income: 0, visitCosts: 0, marketing: 0 };
+  const pre = Math.max(0, Math.round(s.preLaunchMonths));
+  // With no months before launch, the one-off costs are recorded as month 0
+  if (pre < 1) record({ ...none, m: 0, team: 0, hosting: 0, other: 0, oneOff });
+  for (let i = 0; i < pre; i++) { // half of year 1 running costs before launch
+    record({ ...none, m: i - pre + 1, team: teamPay[0] / 2, hosting: hostingUsd(s, 0, 0) * s.usdRate, other: steady / 2, oneOff: i === 0 ? oneOff : 0 });
   }
 
-  let nurses = s.startNurses;
+  let ft = s.ftStart, pt = s.ptStart, doctors = s.docStart, totalVisits = 0, ftTotal = 0, docTotal = 0, payrollTotal = 0;
   for (let m = 1; m <= 60; m++) {
     const newPatients = Math.min(s.maxPatients, s.startPatients * Math.pow(1 + s.growthPct / 100, m - 1));
     arrivals.push(newPatients);
     let demand = 0;
     for (let j = 0; j < cohortMonths && j < m; j++) demand += arrivals[m - 1 - j] * Math.min(perMonth, v - j * perMonth);
-    if (m > 1) nurses = nurses * (1 - s.nursesLeavingPct / 100) + s.nursesJoining;
-    const capacity = nurses * s.visitsPerNurse;
-    const visits = Math.min(demand, capacity); // demand above capacity is lost
-    const marketing = newPatients * s.marketingPerPatient + (m > 1 ? s.nursesJoining * s.onboardingCost : 0);
-    const net = visits * unit.contribution - marketing - fixedMonthly;
-    // Both months only count if never lost again within the 60 months
-    if (net >= 0) { breakEvenMonth ??= m; } else breakEvenMonth = null;
-    record({ m, newPatients, demand, visits, nurses, utilisation: demand / (capacity || 1),
-      billings: visits * unit.patientPays, income: visits * unit.income,
-      visitCosts: visits * (unit.income - unit.contribution), marketing, fixed: fixedMonthly, net });
+    if (m > 1) {
+      ft = ft * (1 - s.ftLeavingPct / 100) + s.ftJoining;
+      pt = pt * (1 - s.ptLeavingPct / 100) + s.ptJoining;
+      doctors = doctors * (1 - s.docLeavingPct / 100) + s.docJoining;
+    }
+    // Doctors work after hours only, and only doctors can do doctor visits
+    const wantDoctor = demand * s.doctorSharePct / 100, docCap = doctors * s.docVisits;
+    const docVisits = Math.min(wantDoctor, docCap);
+    // Office-hours visits need a full-timer. After hours, part-timers go first and full-timers fill gaps;
+    // if full-timers are on salary, their spare time is already paid for, so it is used first
+    const wantNurse = demand - wantDoctor, wantOffice = wantNurse * s.officeHoursPct / 100, wantAfter = wantNurse - wantOffice;
+    const ftCap = ft * s.ftVisits, ptCap = pt * s.ptVisits;
+    const office = Math.min(wantOffice, ftCap);
+    const spare = ftCap - office;
+    const ptVisits = s.ftSalaried ? Math.min(Math.max(0, wantAfter - spare), ptCap) : Math.min(wantAfter, ptCap);
+    const ftAfter = Math.min(wantAfter - ptVisits, spare);
+    const ftVisits = office + ftAfter;
+    const visits = ftVisits + ptVisits + docVisits;
+    totalVisits += visits; ftTotal += ftVisits; docTotal += docVisits;
+
+    const sum = (key: 'patientPays' | 'income' | 'contribution') => ftVisits * ftUnit[key] + ptVisits * kinds.nurse[key] + docVisits * kinds.doctor[key];
+    const income = sum('income');
+    const year = Math.ceil(m / 12);
+    const hires = m >= s.firstHireMonth ? Math.floor(visits / Math.max(1, s.visitsPerHire)) : 0;
+    const ftPayroll = s.ftSalaried ? ft * s.ftIncome * onCost : 0;
+    payrollTotal += ftPayroll;
+    const net = record({
+      m, newPatients, demand, visits, ftVisits, ptVisits, docVisits,
+      lostOfficeHours: wantOffice - office, lostAfterHours: wantAfter - ftAfter - ptVisits, lostDoctor: wantDoctor - docVisits,
+      ft, pt, doctors, ftBooked: ftVisits / (ftCap || 1), ptBooked: ptVisits / (ptCap || 1), docBooked: docVisits / (docCap || 1),
+      ftEarnings: s.ftSalaried ? s.ftIncome : (ft > 0 ? ftVisits * kinds.nurse.providerKeeps / ft : 0),
+      hires, team: teamPay[year - 1] + hires * s.hirePay * onCost,
+      office: m >= s.officeStartMonth ? s.officeRent : 0,
+      hosting: hostingUsd(s, visits, totalVisits) * s.usdRate, other: steady, ftPayroll,
+      oneOff: m === s.officeStartMonth ? s.officeSetup : 0,
+      billings: sum('patientPays'), income, visitCosts: income - sum('contribution'),
+      marketing: newPatients * s.marketingPerPatient + (m > 1 ? joinCost : 0),
+    });
+    if (net >= 0) { firstProfitMonth ??= m; breakEvenMonth ??= m; } else breakEvenMonth = null; // must hold to month 60
     if (cumulative >= 0) { paybackMonth ??= m; } else paybackMonth = null;
   }
 
-  const afterMarketing = unit.contribution - s.marketingPerPatient / v;
+  // Average visit over five years, weighted by who did the visits
+  const t = totalVisits || 1, wDoc = totalVisits ? docTotal / t : 0, wSal = s.ftSalaried ? ftTotal / t : 0, wNurse = 1 - wDoc - wSal;
+  const unit = Object.fromEntries((Object.keys(kinds.nurse) as (keyof typeof kinds.nurse)[])
+    .map(key => [key, kinds.nurse[key] * wNurse + kinds.doctor[key] * wDoc + kinds.salaried[key] * wSal])) as typeof kinds.nurse;
+  const payrollPerVisit = payrollTotal / t;
+  const afterPay = unit.contribution - payrollPerVisit;
+
+  // Visits a month needed to cover each year's costs
+  const breakEvenVisits = [1, 2, 3, 4, 5].map(y => {
+    const rows = months.filter(r => r.m > 12 * (y - 1) && r.m <= 12 * y);
+    const fixed = rows.reduce((a, r) => a + r.team - r.hires * s.hirePay * onCost + r.office + r.hosting + r.other, 0) / 12 + joinCost;
+    const hirePerVisit = 12 * y > s.firstHireMonth ? s.hirePay * onCost / Math.max(1, s.visitsPerHire) : 0;
+    const left = afterPay - hirePerVisit - s.marketingPerPatient / v;
+    return left > 0 ? fixed / left : null;
+  });
   return {
-    unit, months, fixedMonthly, oneOff, npv, breakEvenMonth, paybackMonth, lowestMonth,
-    fundingNeeded: -lowest, fiveYearCash: cumulative, patientValue: unit.contribution * v,
-    breakEvenVisits: afterMarketing > 0 ? (fixedMonthly + s.nursesJoining * s.onboardingCost) / afterMarketing : null,
+    kinds, unit, payrollPerVisit, months, oneOff, npv, breakEvenMonth, firstProfitMonth, paybackMonth, lowestMonth, breakEvenVisits,
+    fundingNeeded: -lowest, fiveYearCash: cumulative, patientValue: afterPay * v,
   };
 }

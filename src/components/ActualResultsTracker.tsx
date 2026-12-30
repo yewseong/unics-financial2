@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { SimulationResult, ActualMonthData } from '../types.ts';
 import { formatRM, formatNumber } from '../utils/format.ts';
 import { DEFAULT_SAMPLE_ACTUALS } from '../utils/storage.ts';
-import { Activity, Plus, Trash2, AlertTriangle, CheckCircle, RotateCcw } from 'lucide-react';
+import { Activity, Plus, Trash2, AlertTriangle, CheckCircle } from 'lucide-react';
 
 interface ActualResultsTrackerProps {
   result: SimulationResult;
@@ -26,7 +26,9 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
       month: selectedMonthToAdd,
       newPatients: planRow ? Math.round(planRow.newPatients) : 15,
       visits: planRow ? Math.round(planRow.visits) : 15,
-      nurses: planRow ? Math.round(planRow.nurses) : 15,
+      ft: planRow ? parseFloat(planRow.ft.toFixed(1)) : 0,
+      pt: planRow ? parseFloat(planRow.pt.toFixed(1)) : 15,
+      doctors: planRow ? parseFloat(planRow.doctors.toFixed(1)) : 0,
       net: planRow ? Math.round(planRow.net) : -20000,
     };
     const updated = [...actuals, newEntry].sort((a, b) => a.month - b.month);
@@ -61,7 +63,6 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
     onUpdateActuals([]);
   };
 
-  // Check 20% behind rule
   const checkIsBehind = (actual: number, plan: number, isCurrency: boolean = false) => {
     if (plan === 0 && actual === 0) return { isBehind: false, pctDiff: 0 };
     if (!isCurrency) {
@@ -72,14 +73,12 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
         pctDiff,
       };
     } else {
-      // Currency monthly net
       if (plan >= 0) {
         if (actual < plan * 0.8) {
           const pctDiff = plan > 0 ? ((actual - plan) / plan) * 100 : -100;
           return { isBehind: true, pctDiff };
         }
       } else {
-        // Plan was a deficit, e.g. -20,000. If actual is -25,000 (deeper deficit by > 20%), flag!
         if (actual < plan * 1.2) {
           const pctDiff = ((actual - plan) / Math.abs(plan)) * 100;
           return { isBehind: true, pctDiff };
@@ -90,30 +89,37 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
     }
   };
 
-  // Compile comparisons
   const comparisons = actuals.map((actual) => {
     const plan = result.months.find((m) => m.m === actual.month) || {
       newPatients: 0,
       visits: 0,
-      nurses: 0,
+      ft: 0,
+      pt: 0,
+      doctors: 0,
       net: 0,
     };
 
     const patCheck = checkIsBehind(actual.newPatients, plan.newPatients);
     const visCheck = checkIsBehind(actual.visits, plan.visits);
-    const nurCheck = checkIsBehind(actual.nurses, plan.nurses);
+    const ftCheck = checkIsBehind(actual.ft, plan.ft);
+    const ptCheck = checkIsBehind(actual.pt, plan.pt);
+    const docCheck = checkIsBehind(actual.doctors, plan.doctors);
     const netCheck = checkIsBehind(actual.net, plan.net, true);
 
-    const hasAnyLag = patCheck.isBehind || visCheck.isBehind || nurCheck.isBehind || netCheck.isBehind;
+    const hasAnyLag = patCheck.isBehind || visCheck.isBehind || ftCheck.isBehind || ptCheck.isBehind || docCheck.isBehind || netCheck.isBehind;
+    const diffNet = actual.net - plan.net;
 
     return {
       actual,
       plan,
       patCheck,
       visCheck,
-      nurCheck,
+      ftCheck,
+      ptCheck,
+      docCheck,
       netCheck,
       hasAnyLag,
+      diffNet,
     };
   });
 
@@ -122,7 +128,6 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
   return (
     <section id="actuals" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-slate-200 dark:border-slate-800">
       <div className="space-y-6">
-        
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
@@ -133,7 +138,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
               </h2>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-              Track live operational numbers against the financial simulation model. Metrics falling more than 20% behind projections are flagged in coral.
+              Compare actual operational delivery against simulation forecasts across full-timers, part-time nurses, and doctors. Metrics falling &gt;20% behind are highlighted in coral.
             </p>
           </div>
 
@@ -166,7 +171,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
               {totalFlags > 0 ? <AlertTriangle className="w-4 h-4 shrink-0 text-[#FF6F59]" /> : <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />}
               <span>
                 {totalFlags > 0
-                  ? `${totalFlags} month(s) contain metrics falling more than 20% behind the simulation baseline.`
+                  ? `${totalFlags} month(s) contain metrics falling more than 20% behind the simulation forecast.`
                   : 'All recorded actual operating metrics are tracking within or above the planned 20% tolerance corridor.'}
               </span>
             </div>
@@ -182,19 +187,21 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
-                  <th scope="col" className="py-3 px-4 min-w-[90px]">Month</th>
-                  <th scope="col" className="py-3 px-4 min-w-[170px]">New Patients (Actual / Plan)</th>
-                  <th scope="col" className="py-3 px-4 min-w-[170px]">Visits (Actual / Plan)</th>
-                  <th scope="col" className="py-3 px-4 min-w-[170px]">Nurses (Actual / Plan)</th>
-                  <th scope="col" className="py-3 px-4 min-w-[200px]">Monthly Net (Actual / Plan)</th>
-                  <th scope="col" className="py-3 px-4 text-center min-w-[100px]">20% Tolerance Flag</th>
-                  <th scope="col" className="py-3 px-4 text-right w-12">Action</th>
+                  <th scope="col" className="py-3 px-3 min-w-[70px]">Month</th>
+                  <th scope="col" className="py-3 px-3 min-w-[130px]">New Patients</th>
+                  <th scope="col" className="py-3 px-3 min-w-[130px]">Visits</th>
+                  <th scope="col" className="py-3 px-3 min-w-[130px]">Full-timers</th>
+                  <th scope="col" className="py-3 px-3 min-w-[130px]">PT Nurses</th>
+                  <th scope="col" className="py-3 px-3 min-w-[130px]">Doctors</th>
+                  <th scope="col" className="py-3 px-3 min-w-[170px]">Monthly Result</th>
+                  <th scope="col" className="py-3 px-3 text-right min-w-[120px]">Difference</th>
+                  <th scope="col" className="py-3 px-2 text-right w-10"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-xs sm:text-sm">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-xs">
                 {comparisons.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400 text-xs font-sans">
+                    <td colSpan={9} className="py-8 text-center text-slate-400 text-xs font-sans">
                       No actual results entered yet. Click &quot;Add Operating Month&quot; below or load sample pilot actuals.
                     </td>
                   </tr>
@@ -203,125 +210,123 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                     const month = c.actual.month;
                     return (
                       <tr key={month} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                        {/* Month Label */}
-                        <td className="py-3 px-4 font-sans font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-3 px-3 font-sans font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           Month {month}
                         </td>
 
                         {/* New Patients */}
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
                             <input
                               type="number"
                               min="0"
                               value={c.actual.newPatients}
                               onChange={(e) => handleUpdateField(month, 'newPatients', Math.max(0, parseInt(e.target.value) || 0))}
-                              className={`w-18 px-2 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
+                              className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
                                 c.patCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
-                            <span className="text-[11px] text-slate-400 font-sans">
-                              / {formatNumber(Math.round(c.plan.newPatients))}
-                            </span>
+                            <span className="text-[10px] text-slate-400 font-sans">/ {formatNumber(Math.round(c.plan.newPatients))}</span>
                           </div>
-                          {c.patCheck.isBehind && (
-                            <div className="text-[10px] text-[#FF6F59] font-sans font-semibold mt-0.5">
-                              {Math.abs(Math.round(c.patCheck.pctDiff))}% behind
-                            </div>
-                          )}
                         </td>
 
                         {/* Visits */}
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
                             <input
                               type="number"
                               min="0"
                               value={c.actual.visits}
                               onChange={(e) => handleUpdateField(month, 'visits', Math.max(0, parseInt(e.target.value) || 0))}
-                              className={`w-18 px-2 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
+                              className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
                                 c.visCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
-                            <span className="text-[11px] text-slate-400 font-sans">
-                              / {formatNumber(Math.round(c.plan.visits))}
-                            </span>
+                            <span className="text-[10px] text-slate-400 font-sans">/ {formatNumber(Math.round(c.plan.visits))}</span>
                           </div>
-                          {c.visCheck.isBehind && (
-                            <div className="text-[10px] text-[#FF6F59] font-sans font-semibold mt-0.5">
-                              {Math.abs(Math.round(c.visCheck.pctDiff))}% behind
-                            </div>
-                          )}
                         </td>
 
-                        {/* Nurses */}
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
+                        {/* Full-timers */}
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
                             <input
                               type="number"
+                              step="0.1"
                               min="0"
-                              value={c.actual.nurses}
-                              onChange={(e) => handleUpdateField(month, 'nurses', Math.max(0, parseInt(e.target.value) || 0))}
-                              className={`w-18 px-2 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.nurCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                              value={c.actual.ft}
+                              onChange={(e) => handleUpdateField(month, 'ft', Math.max(0, parseFloat(e.target.value) || 0))}
+                              className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
+                                c.ftCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
-                            <span className="text-[11px] text-slate-400 font-sans">
-                              / {formatNumber(Math.round(c.plan.nurses))}
-                            </span>
+                            <span className="text-[10px] text-slate-400 font-sans">/ {c.plan.ft.toFixed(1)}</span>
                           </div>
-                          {c.nurCheck.isBehind && (
-                            <div className="text-[10px] text-[#FF6F59] font-sans font-semibold mt-0.5">
-                              {Math.abs(Math.round(c.nurCheck.pctDiff))}% behind
-                            </div>
-                          )}
                         </td>
 
-                        {/* Monthly Net */}
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
+                        {/* Part-time Nurses */}
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              value={c.actual.pt}
+                              onChange={(e) => handleUpdateField(month, 'pt', Math.max(0, parseFloat(e.target.value) || 0))}
+                              className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
+                                c.ptCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                              }`}
+                            />
+                            <span className="text-[10px] text-slate-400 font-sans">/ {c.plan.pt.toFixed(1)}</span>
+                          </div>
+                        </td>
+
+                        {/* Doctors */}
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              value={c.actual.doctors}
+                              onChange={(e) => handleUpdateField(month, 'doctors', Math.max(0, parseFloat(e.target.value) || 0))}
+                              className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
+                                c.docCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                              }`}
+                            />
+                            <span className="text-[10px] text-slate-400 font-sans">/ {c.plan.doctors.toFixed(1)}</span>
+                          </div>
+                        </td>
+
+                        {/* Monthly Result */}
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
                             <input
                               type="number"
                               value={c.actual.net}
                               onChange={(e) => handleUpdateField(month, 'net', parseInt(e.target.value) || 0)}
-                              className={`w-24 px-2 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
+                              className={`w-20 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
                                 c.netCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
-                            <span className="text-[11px] text-slate-400 font-sans">
-                              / {formatRM(c.plan.net, { compact: true })}
-                            </span>
+                            <span className="text-[10px] text-slate-400 font-sans">/ {formatRM(c.plan.net, { compact: true })}</span>
                           </div>
-                          {c.netCheck.isBehind && (
-                            <div className="text-[10px] text-[#FF6F59] font-sans font-semibold mt-0.5">
-                              {Math.abs(Math.round(c.netCheck.pctDiff))}% behind target
-                            </div>
-                          )}
                         </td>
 
-                        {/* 20% Tolerance Flag */}
-                        <td className="py-3 px-4 text-center">
-                          {c.hasAnyLag ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-sans font-bold rounded bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60">
-                              <AlertTriangle className="w-3 h-3 text-[#FF6F59]" />
-                              <span>&gt;20% Behind</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-sans font-semibold rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
-                              <CheckCircle className="w-3 h-3" />
-                              <span>On Track</span>
-                            </span>
-                          )}
+                        {/* Difference */}
+                        <td className="py-3 px-3 text-right font-bold whitespace-nowrap">
+                          <span className={c.diffNet >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'}>
+                            {c.diffNet >= 0 ? '+' : ''}{formatRM(c.diffNet)}
+                          </span>
                         </td>
 
                         {/* Delete */}
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3 px-2 text-right">
                           <button
                             onClick={() => handleDeleteMonth(month)}
                             className="text-slate-400 hover:text-rose-600 p-1 rounded"
                             title="Delete month"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
@@ -357,73 +362,10 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
             </div>
 
             <div className="text-[11px] text-slate-400">
-              Flags highlight variances where actual delivery is &lt;80% of model baseline.
+              Difference shows actual net minus model forecast. Values &gt;20% behind baseline are highlighted.
             </div>
           </div>
         </div>
-
-        {/* Dual Line / Bar Plot for Visits (Plan vs Actual) */}
-        {comparisons.length > 0 && (
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-800 dark:text-slate-200">
-                Completed Visits: Plan vs Actual
-              </span>
-              <div className="flex items-center gap-4 text-slate-500">
-                <span className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded-xs bg-[#00463C] dark:bg-[#E6F5C8]" />
-                  <span>Model Plan</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded-xs bg-amber-500" />
-                  <span>Actual Delivery</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded-xs bg-[#FF6F59]" />
-                  <span>&gt;20% Behind</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-2">
-              {comparisons.map((c) => {
-                const planV = Math.round(c.plan.visits);
-                const actV = c.actual.visits;
-                const maxBar = Math.max(1, planV, actV);
-                const planHeight = (planV / maxBar) * 60;
-                const actHeight = (actV / maxBar) * 60;
-
-                return (
-                  <div key={c.actual.month} className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700/60 space-y-2">
-                    <div className="flex justify-between items-center text-xs font-semibold">
-                      <span className="text-slate-900 dark:text-white">Month {c.actual.month}</span>
-                      {c.visCheck.isBehind && (
-                        <span className="w-2 h-2 rounded-full bg-[#FF6F59]" title=">20% Behind" />
-                      )}
-                    </div>
-
-                    <div className="h-16 flex items-end justify-center gap-2 pt-2 border-b border-slate-200 dark:border-slate-700">
-                      {/* Plan Bar */}
-                      <div className="w-4 bg-[#00463C] dark:bg-[#E6F5C8] rounded-t-xs transition-all" style={{ height: `${planHeight}px` }} title={`Plan: ${planV}`} />
-                      {/* Actual Bar */}
-                      <div
-                        className={`w-4 rounded-t-xs transition-all ${c.visCheck.isBehind ? 'bg-[#FF6F59]' : 'bg-amber-500'}`}
-                        style={{ height: `${actHeight}px` }}
-                        title={`Actual: ${actV}`}
-                      />
-                    </div>
-
-                    <div className="text-[10px] font-mono text-center">
-                      <span className="font-bold text-slate-800 dark:text-slate-200">{actV}</span>
-                      <span className="text-slate-400"> / {planV}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { SimulationResult } from '../types.ts';
-import { formatRM } from '../utils/format.ts';
+import { formatRM, formatNumber } from '../utils/format.ts';
 import { CheckCircle2, AlertTriangle, XCircle, Sliders } from 'lucide-react';
 
 interface StickyBarProps {
@@ -35,11 +35,12 @@ export const StickyBar: React.FC<StickyBarProps> = ({
   }
 
   const isFunded = result.fundingNeeded <= fundingCommitted;
+  const y3Breakeven = result.breakEvenVisits[2];
+  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
 
   return (
     <div className="sticky top-16 z-30 w-full bg-slate-900/95 dark:bg-slate-950/95 text-white border-b border-slate-800 shadow-md backdrop-blur-md transition-all py-2.5 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 text-xs">
-        
         {/* Left: Verdict */}
         <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
           {verdictStatus === 'viable' && <CheckCircle2 className="w-4 h-4 text-[#E6F5C8] shrink-0" />}
@@ -56,9 +57,18 @@ export const StickyBar: React.FC<StickyBarProps> = ({
         {/* Center: Key metrics in tabular format */}
         <div className="hidden sm:flex items-center gap-6 text-slate-300 font-mono tabular-nums whitespace-nowrap overflow-x-auto py-0.5">
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-400 font-sans text-xs">Break-even:</span>
+            <span className="text-slate-400 font-sans text-xs">Visits/mo (Y3):</span>
             <span className="font-semibold text-white">
-              {result.breakEvenMonth !== null ? `Month ${result.breakEvenMonth}` : 'Never'}
+              {y3Breakeven !== null ? formatNumber(Math.round(y3Breakeven)) : 'Never'}
+            </span>
+          </div>
+
+          <span className="text-slate-700" aria-hidden="true">|</span>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-400 font-sans text-xs">Kept/visit:</span>
+            <span className="font-semibold text-white">
+              {formatRM(keptPerVisit)}
             </span>
           </div>
 

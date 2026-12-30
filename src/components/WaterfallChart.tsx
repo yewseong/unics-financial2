@@ -16,74 +16,92 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
   const u = result.unit;
   const messagingAndInsurance = inputs.messaging + inputs.insurance;
+  const keptPerVisit = u.contribution - result.payrollPerVisit;
 
-  // Exact 10-step sequence specified by prompt
-  const steps = [
+  // Base sequence
+  const steps: {
+    label: string;
+    value: number;
+    type: 'start' | 'increase' | 'decrease' | 'total';
+    desc: string;
+  }[] = [
     {
       label: 'Patient pays',
       value: u.patientPays,
-      type: 'start' as const,
+      type: 'start',
       desc: 'Average gross bill paid by patient per visit (visit fee + consumables + booking fee on top if enabled).',
     },
     {
-      label: 'Nurse keeps',
-      value: -u.nurseKeeps,
-      type: 'decrease' as const,
-      desc: 'Visit fee minus UNICSMED platform commission transferred directly to the attending nurse.',
+      label: 'Provider keeps',
+      value: -u.providerKeeps,
+      type: 'decrease',
+      desc: 'Visit fee minus UNICSMED platform commission transferred directly to the attending provider.',
     },
     {
-      label: 'Cost of dressings',
+      label: 'Dressings',
       value: -inputs.consumables,
-      type: 'decrease' as const,
-      desc: 'Consumables and sterile wound care supplies billed to the patient.',
+      type: 'decrease',
+      desc: 'Sterile wound care supplies and consumables used during the consultation.',
     },
     {
       label: 'Product margin',
       value: u.productMargin,
-      type: 'increase' as const,
-      desc: 'Profit margin earned by UNICSMED on dressings procured through the company.',
+      type: 'increase',
+      desc: 'Gross trading profit earned by UNICSMED on wound dressings procured through the platform.',
     },
     {
       label: 'Forfeited booking fees',
       value: u.forfeitNet,
-      type: 'increase' as const,
-      desc: 'Net share (50%) of forfeited RM50 booking fees from late cancellations and no-shows.',
+      type: 'increase',
+      desc: 'Net share (50%) of forfeited RM50 booking deposits from late cancellations and patient no-shows.',
     },
     {
       label: 'Payment fees',
       value: -u.gateway,
-      type: 'decrease' as const,
-      desc: 'Payment gateway percentage and fixed charges across booking fee and final balance.',
+      type: 'decrease',
+      desc: 'Online payment gateway charges across booking deposit and visit completion balance.',
     },
     {
       label: 'Refunds',
       value: -u.refunds,
-      type: 'decrease' as const,
-      desc: 'Allowance for patient disputes, chargebacks, and unpaid balances.',
+      type: 'decrease',
+      desc: 'Allowance for clinical disputes, chargebacks, and uncollected accounts.',
     },
     {
       label: 'Messages & insurance',
       value: -messagingAndInsurance,
-      type: 'decrease' as const,
-      desc: 'WhatsApp/SMS transactional notifications, map APIs, and clinical malpractice incident reserve.',
-    },
-    {
-      label: 'Support staff',
-      value: -u.support,
-      type: 'decrease' as const,
-      desc: 'Per-visit allocation for customer care, nurse dispatch, and operations support.',
-    },
-    {
-      label: 'UNICSMED keeps',
-      value: u.contribution,
-      type: 'total' as const,
-      desc: 'Final net contribution margin retained by UNICSMED on each completed visit.',
+      type: 'decrease',
+      desc: 'Automated SMS/WhatsApp transactional alerts, mapping APIs, and clinical malpractice protection.',
     },
   ];
 
+  if (inputs.ftSalaried) {
+    if (u.travel > 0) {
+      steps.push({
+        label: 'Travel',
+        value: -u.travel,
+        type: 'decrease',
+        desc: 'Reimbursed travel allowance for full-time employed clinical providers.',
+      });
+    }
+    steps.push({
+      label: 'Payroll per visit',
+      value: -result.payrollPerVisit,
+      type: 'decrease',
+      desc: 'Allocated fixed monthly salary and employer on-costs (EPF, SOCSO, EIS) divided by completed visits.',
+    });
+  }
+
+  steps.push({
+    label: 'UNICSMED keeps',
+    value: keptPerVisit,
+    type: 'total',
+    desc: 'Final net cash retained by UNICSMED on each completed visit.',
+  });
+
   // Calculate cumulative bounds for waterfall bars
   let currentRunning = 0;
-  const barData = steps.map((step, idx) => {
+  const barData = steps.map((step) => {
     let startVal = currentRunning;
     let endVal = currentRunning;
 
@@ -108,7 +126,6 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
     };
   });
 
-  // Scale bounds
   const maxVal = Math.max(...barData.map((b) => b.topVal)) * 1.05;
   const minVal = Math.min(0, ...barData.map((b) => b.bottomVal));
   const range = maxVal - minVal || 1;
@@ -126,12 +143,12 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
               Where One Visit’s Money Goes
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-              Unit economics waterfall per patient visit. Shows the exact cash reconciliation from patient gross payment to UNICSMED’s retained contribution margin.
+              Unit economics waterfall per patient visit. Shows the exact cash reconciliation from gross patient payment to UNICSMED’s retained contribution margin.
             </p>
           </div>
 
           <div className="text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 self-start sm:self-auto">
-            <span>UNICSMED Keeps: {formatRM(u.contribution)}</span>
+            <span>UNICSMED Keeps: {formatRM(keptPerVisit)}</span>
           </div>
         </div>
 
@@ -153,15 +170,15 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
         {/* Visual Waterfall Container */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-xs overflow-x-auto">
-          <div className="min-w-[760px]">
+          <div className="min-w-[800px]">
             {/* SVG Plot */}
             <div className="relative h-[320px] w-full">
-              <svg className="w-full h-full overflow-visible" viewBox={`0 0 800 ${chartHeight}`}>
+              <svg className="w-full h-full overflow-visible" viewBox={`0 0 850 ${chartHeight}`}>
                 {/* Horizontal Zero Line */}
                 <line
                   x1="0"
                   y1={zeroY}
-                  x2="800"
+                  x2="850"
                   y2={zeroY}
                   stroke="#94A3B8"
                   strokeWidth="1"
@@ -171,8 +188,8 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
                 {/* Bars & Connecting lines */}
                 {barData.map((bar, idx) => {
-                  const barWidth = 52;
-                  const gap = (800 - barWidth * barData.length) / (barData.length + 1);
+                  const barWidth = Math.max(38, Math.min(54, 750 / (barData.length * 1.5)));
+                  const gap = (850 - barWidth * barData.length) / (barData.length + 1);
                   const x = gap + idx * (barWidth + gap);
                   const y = getY(bar.topVal);
                   const h = Math.max(3, getY(bar.bottomVal) - y);
@@ -194,7 +211,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                   const nextX = gap + (idx + 1) * (barWidth + gap);
 
                   return (
-                    <g key={bar.label}>
+                    <g key={`${bar.label}-${idx}`}>
                       {/* Connector line to next bar */}
                       {nextBar && nextConnectorY !== null && (
                         <line
@@ -246,7 +263,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
             <div className="flex justify-between mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               {barData.map((bar, idx) => (
                 <div
-                  key={bar.label}
+                  key={`${bar.label}-${idx}`}
                   className={`flex-1 text-center px-1 cursor-pointer transition-colors ${
                     hoveredIdx === idx ? 'text-[#00463C] dark:text-[#E6F5C8] font-bold' : 'text-slate-600 dark:text-slate-400'
                   }`}

@@ -1,10 +1,11 @@
 import React from 'react';
+import { Inputs, Month } from '../engine.ts';
 import { SimulationResult } from '../types.ts';
-import { Month } from '../engine.ts';
 import { formatRM } from '../utils/format.ts';
 import { FileSpreadsheet } from 'lucide-react';
 
 interface FiveYearTableProps {
+  inputs: Inputs;
   result: SimulationResult;
 }
 
@@ -15,14 +16,18 @@ type PeriodSummary = {
   income: number;
   visitCosts: number;
   marketing: number;
-  fixedAndOneOff: number;
+  ftPayroll: number;
+  team: number;
+  office: number;
+  hosting: number;
+  other: number;
+  oneOff: number;
   net: number;
 };
 
-export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
+export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) => {
   const months = result.months;
 
-  // Filter months by period
   const preLaunchMonths = months.filter((m) => m.m <= 0);
   const year1Months = months.filter((m) => m.m >= 1 && m.m <= 12);
   const year2Months = months.filter((m) => m.m >= 13 && m.m <= 24);
@@ -30,33 +35,29 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
   const year4Months = months.filter((m) => m.m >= 37 && m.m <= 48);
   const year5Months = months.filter((m) => m.m >= 49 && m.m <= 60);
 
-  const aggregate = (list: Month[], name: string, subTitle: string, forcedOneOff: number = 0): PeriodSummary => {
-    const billings = list.reduce((acc, m) => acc + m.billings, 0);
-    const income = list.reduce((acc, m) => acc + m.income, 0);
-    const visitCosts = list.reduce((acc, m) => acc + m.visitCosts, 0);
-    const marketing = list.reduce((acc, m) => acc + m.marketing, 0);
-    const fixed = list.reduce((acc, m) => acc + m.fixed, 0) + forcedOneOff;
-    const net = list.reduce((acc, m) => acc + m.net, 0) - forcedOneOff;
-
+  const aggregate = (list: Month[], name: string, subTitle: string): PeriodSummary => {
     return {
       name,
       subTitle,
-      billings,
-      income,
-      visitCosts,
-      marketing,
-      fixedAndOneOff: fixed,
-      net,
+      billings: list.reduce((acc, m) => acc + m.billings, 0),
+      income: list.reduce((acc, m) => acc + m.income, 0),
+      visitCosts: list.reduce((acc, m) => acc + m.visitCosts, 0),
+      marketing: list.reduce((acc, m) => acc + m.marketing, 0),
+      ftPayroll: list.reduce((acc, m) => acc + m.ftPayroll, 0),
+      team: list.reduce((acc, m) => acc + m.team, 0),
+      office: list.reduce((acc, m) => acc + m.office, 0),
+      hosting: list.reduce((acc, m) => acc + m.hosting, 0),
+      other: list.reduce((acc, m) => acc + m.other, 0),
+      oneOff: list.reduce((acc, m) => acc + m.oneOff, 0),
+      net: list.reduce((acc, m) => acc + m.net, 0),
     };
   };
 
-  // If there are no pre-launch months, still show one-off costs there as specified
   const preLaunchHasMonths = preLaunchMonths.length > 0;
   const preLaunchSummary = aggregate(
     preLaunchMonths,
     'Before Launch',
-    preLaunchHasMonths ? `${preLaunchMonths.length} months setup` : 'Immediate launch',
-    preLaunchHasMonths ? 0 : result.oneOff
+    preLaunchHasMonths ? `${preLaunchMonths.length} months setup` : 'Immediate launch'
   );
 
   const periods: PeriodSummary[] = [
@@ -68,7 +69,6 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
     aggregate(year5Months, 'Year 5', 'Months 49 - 60'),
   ];
 
-  // Total 5-year sum (Pre-launch + Years 1-5)
   const totalSummary: PeriodSummary = {
     name: 'Total 5-Year Plan',
     subTitle: 'Pre-launch to Month 60',
@@ -76,11 +76,16 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
     income: periods.reduce((acc, p) => acc + p.income, 0),
     visitCosts: periods.reduce((acc, p) => acc + p.visitCosts, 0),
     marketing: periods.reduce((acc, p) => acc + p.marketing, 0),
-    fixedAndOneOff: periods.reduce((acc, p) => acc + p.fixedAndOneOff, 0),
+    ftPayroll: periods.reduce((acc, p) => acc + p.ftPayroll, 0),
+    team: periods.reduce((acc, p) => acc + p.team, 0),
+    office: periods.reduce((acc, p) => acc + p.office, 0),
+    hosting: periods.reduce((acc, p) => acc + p.hosting, 0),
+    other: periods.reduce((acc, p) => acc + p.other, 0),
+    oneOff: periods.reduce((acc, p) => acc + p.oneOff, 0),
     net: periods.reduce((acc, p) => acc + p.net, 0),
   };
 
-  const rows = [
+  const baseRows = [
     {
       label: 'Paid by patients',
       desc: 'Gross billings collected from patients across all visit tiers',
@@ -89,7 +94,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
     },
     {
       label: 'UNICSMED income',
-      desc: 'Platform commissions, dressing product margins & forfeited fee share',
+      desc: 'Platform commissions, dressing product margins & forfeited booking fee share',
       getValue: (p: PeriodSummary) => p.income,
       isTotal: false,
       highlight: true,
@@ -101,15 +106,52 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
       isTotal: false,
     },
     {
-      label: 'Marketing & nurse onboarding',
-      desc: 'Patient acquisition campaigns and nurse verification ID checks',
+      label: 'Marketing and nurse onboarding',
+      desc: 'Patient acquisition campaigns and provider verification ID checks',
       getValue: (p: PeriodSummary) => p.marketing,
       isTotal: false,
     },
+  ];
+
+  if (inputs.ftSalaried) {
+    baseRows.push({
+      label: 'Full-time provider salaries',
+      desc: 'Fixed salaries and employer on-costs (EPF, SOCSO, EIS) for full-time providers',
+      getValue: (p: PeriodSummary) => p.ftPayroll,
+      isTotal: false,
+    });
+  }
+
+  const allRows = [
+    ...baseRows,
     {
-      label: 'Fixed & one-off costs',
-      desc: 'Core team salaries, cloud servers, penetration testing & build investment',
-      getValue: (p: PeriodSummary) => p.fixedAndOneOff,
+      label: 'Core team and extra staff',
+      desc: 'Core management team plus operational hires triggered at visit thresholds',
+      getValue: (p: PeriodSummary) => p.team,
+      isTotal: false,
+    },
+    {
+      label: 'Office',
+      desc: 'Physical office rent and running costs starting from physical expansion month',
+      getValue: (p: PeriodSummary) => p.office,
+      isTotal: false,
+    },
+    {
+      label: 'Hosting and software',
+      desc: 'Published infrastructure hosting (Render / Cloudflare) and clinical software subscriptions',
+      getValue: (p: PeriodSummary) => p.hosting,
+      isTotal: false,
+    },
+    {
+      label: 'Insurance, accounting and yearly pentest',
+      desc: 'Corporate insurance, bookkeeping, tax audit, and recurring annual penetration testing',
+      getValue: (p: PeriodSummary) => p.other,
+      isTotal: false,
+    },
+    {
+      label: 'One-off launch and office costs',
+      desc: 'Initial platform build, legal agreements, pre-launch security tests & office setup fitout',
+      getValue: (p: PeriodSummary) => p.oneOff,
       isTotal: false,
     },
     {
@@ -131,7 +173,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
             </h2>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Complete financial breakdown before corporate tax at today’s prices. Nurse payouts are excluded from UNICSMED income.
+            Complete financial breakdown before corporate tax at today’s prices. Provider payouts are excluded from UNICSMED income.
           </p>
         </div>
 
@@ -141,7 +183,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
-                  <th scope="col" className="py-3 px-4 min-w-[200px]">Financial Metric</th>
+                  <th scope="col" className="py-3 px-4 min-w-[220px]">Financial Metric</th>
                   {periods.map((p) => (
                     <th key={p.name} scope="col" className="py-3 px-4 text-right whitespace-nowrap">
                       <div>{p.name}</div>
@@ -155,7 +197,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ result }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-xs sm:text-sm">
-                {rows.map((row) => {
+                {allRows.map((row) => {
                   return (
                     <tr
                       key={row.label}

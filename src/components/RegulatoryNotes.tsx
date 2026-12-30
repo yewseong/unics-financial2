@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scale, AlertCircle, Building2, Stethoscope, Package, Clock } from 'lucide-react';
+import { Scale, Building2, Stethoscope, Package, Clock, UserCheck, ShieldAlert, Globe } from 'lucide-react';
 
 export const RegulatoryNotes: React.FC = () => {
   const issues = [
@@ -16,6 +16,27 @@ export const RegulatoryNotes: React.FC = () => {
       tag: 'Malaysian Nursing Board',
       content:
         'Whether freelance nurses can hold an active Annual Practising Certificate (APC) as independent gig contractors, or whether UNICSMED must employ them on formal payroll. The Malaysian Nursing Board may require nurses to be under direct institutional clinical supervision or covered by employer vicarious liability.',
+    },
+    {
+      title: 'Founder Operational Burden (Years 1 & 2)',
+      icon: <UserCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
+      tag: 'Operational Governance',
+      content:
+        'Founders handle bookings, customer care, nurse dispatch, and clinical escalation emergencies in years 1 and 2 until the first operational hire joins (modelled at month 25). Founder burnout and rota availability must be planned and monitored.',
+    },
+    {
+      title: 'Dual Practice & Employer Permission',
+      icon: <ShieldAlert className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
+      tag: 'Employment & Medical Council',
+      content:
+        'Providers who also work in government hospitals, university medical centres, or private clinics need written permission from their primary employer where required by employment contracts, statutory civil service circulars, or Malaysian Medical Council (MMC) regulations.',
+    },
+    {
+      title: 'Cross-Border Cloud Health Records Data Protection',
+      icon: <Globe className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
+      tag: 'Personal Data Protection Act (PDPA)',
+      content:
+        'Patient health records and wound photos stored in international cloud services (such as Render or Cloudflare) must comply with Malaysian health data protection rules, including mandatory explicit patient consent for overseas data transmission and processing if cloud server regions reside outside Malaysia.',
     },
     {
       title: 'Medical Device Authority (MDA) Distribution Licence',
@@ -48,7 +69,7 @@ export const RegulatoryNotes: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {issues.map((item) => (
             <div
               key={item.title}
