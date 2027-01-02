@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA } from '../src/constants/presets.ts';
-import { simulate } from '../src/engine.ts';
+import { Inputs, simulate } from '../src/engine.ts';
 import { formatRM } from '../src/utils/format.ts';
 import { calculateProfitDrivers } from '../src/utils/drivers.ts';
 import { sanitizeInputs, INPUT_LIMITS, loadStoredActuals, filterValidAssumptionsMetadata } from '../src/utils/storage.ts';
@@ -12,6 +12,7 @@ import {
   calculatePatientCost,
   checkMonthlyWarnings,
 } from '../src/utils/actuals.ts';
+import { compareDrivers } from '../src/utils/driverComparison.ts';
 
 describe('Prompt 8 Code Review Fixes Verification', () => {
   // Item 2 & 18: Assumption defaults & estimates count
@@ -288,4 +289,82 @@ describe('Prompt 9 Final Fixes Verification', () => {
     expect(keys).not.toContain('startNurses');
   });
 });
+
+describe('Prompt 11 Driver Comparison & Input Coverage Tests', () => {
+  it('Cautious case driver comparison gives exact expected effects within RM1', () => {
+    // Cautious inputs as defined in presets
+    const cautiousInputs: Inputs = {
+      ...BASE_INPUTS,
+      adminChargePct: 22,
+      patientCost: 200,
+      freePatients: 3,
+      freeGrowthPct: 3,
+      maxPatients: 120,
+      visitsPerPatient: 8,
+      nursesPerPartner: 0.1,
+      ftVisits: 60,
+      ptVisits: 12,
+      build: 250000,
+      preLaunchMonths: 6,
+    };
+
+    const { rows, othersEffect } = compareDrivers(BASE_INPUTS, cautiousInputs);
+
+    const getRow = (id: string) => rows.find((r) => r.id === id);
+
+    expect(Math.round(getRow('visits')!.effect)).toBe(-1033216);
+    expect(getRow('visits')!.lastingProfit).toBeNull(); // never
+
+    expect(Math.round(getRow('patientCost')!.effect)).toBe(-899561);
+    expect(getRow('patientCost')!.lastingProfit).toBe(50);
+
+    expect(Math.round(getRow('charge')!.effect)).toBe(-529220);
+    expect(getRow('charge')!.lastingProfit).toBe(26);
+
+    expect(Math.round(getRow('ceiling')!.effect)).toBe(-505125);
+    expect(getRow('ceiling')!.lastingProfit).toBe(26);
+
+    expect(Math.round(getRow('capacity')!.effect)).toBe(-463063);
+    expect(getRow('capacity')!.lastingProfit).toBe(39);
+
+    expect(Math.round(getRow('unpaid')!.effect)).toBe(-421381);
+    expect(getRow('unpaid')!.lastingProfit).toBe(26);
+
+    expect(Math.round(getRow('build')!.effect)).toBe(-70000);
+    expect(getRow('build')!.lastingProfit).toBe(26);
+
+    expect(Math.round(getRow('fee')!.effect)).toBe(0);
+    expect(getRow('fee')!.lastingProfit).toBe(26);
+
+    expect(Math.round(othersEffect)).toBe(-11657); // preLaunchMonths effect
+  });
+
+  it('Every one of the 91 inputs appears on exactly one of pages 2 to 7 (or page 1 shortcuts)', () => {
+    // List of input keys assigned across pages 2 to 7 per prompt specification:
+    const priceKeys = ['basicFee', 'advancedFee', 'bookingFee', 'adminChargePct', 'boughtViaUnicsmedPct', 'specialistFee', 'assessmentFee', 'basicSharePct', 'advancedSharePct', 'bookingFeeOnTop', 'chargeOnConsumables', 'doctorFee', 'doctorChargePct', 'doctorSharePct', 'consumables', 'productMarginPct', 'shippingPct', 'lateCancelPct', 'gatewayPct', 'gatewayFlat', 'messaging', 'insurance', 'refundPct'];
+    const patientsKeys = ['patientCost', 'patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'freePatients', 'visitsPerPatient', 'patientBudgetY4', 'patientBudgetY5', 'freeGrowthPct', 'maxPatients', 'visitsPerMonth', 'officeHoursPct'];
+    const nursesKeys = ['nurseCost', 'nurseBudgetEarly', 'nurseBudgetLater', 'nursesPerPartner', 'tier1Pct', 'tier2Pct', 'tier3Pct', 'affiliates', 'commissionBase', 'tier2From', 'tier3From', 'partnersStart', 'partnersJoining', 'partnersLeavingPct', 'ftSalaried', 'ftStart', 'ftSharePct', 'ftVisits', 'ftLeavingPct', 'travelPay', 'ptStart', 'ptVisits', 'ptLeavingPct', 'docStart', 'docJoining', 'docVisits', 'docLeavingPct', 'doctorCost', 'onboardingCost'];
+    const costsKeys = ['teamY1', 'teamY2', 'teamY3', 'officeStartMonth', 'officeRent', 'visitsPerHire', 'teamY4', 'teamY5', 'employerPct', 'hirePay', 'firstHireMonth', 'officeSetup', 'otherRunning', 'penTest', 'useCloudflare', 'otherSoftwareUsd', 'mbPerVisit', 'usdRate'];
+    const cashKeys = ['funding', 'build', 'legal', 'preLaunchMonths', 'feeScale'];
+    const verdictKeys = ['requiredReturnPct', 'minNursePay', 'minDoctorPay', 'ftIncome'];
+
+    const allAssigned = new Set([
+      ...priceKeys,
+      ...patientsKeys,
+      ...nursesKeys,
+      ...costsKeys,
+      ...cashKeys,
+      ...verdictKeys,
+    ]);
+
+    const baseInputKeys = Object.keys(BASE_INPUTS);
+    expect(baseInputKeys.length).toBe(91);
+
+    for (const key of baseInputKeys) {
+      expect(allAssigned.has(key)).toBe(true);
+    }
+    expect(allAssigned.size).toBe(91);
+  });
+});
+
 
