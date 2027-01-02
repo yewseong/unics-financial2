@@ -2,6 +2,7 @@ import { Inputs } from '../engine.ts';
 import { SimulationResult, AssumptionsMetadataMap, RiskResult } from '../types.ts';
 import { INPUT_CATEGORIES } from '../constants/presets.ts';
 import { checkViabilityTests } from './viability.ts';
+import { addProfitAndLossSheets } from './profitAndLoss.ts';
 
 const RM_FMT = '"RM" #,##0;[Red]"-RM" #,##0';
 const RM_CENTS_FMT = '"RM" #,##0.00;[Red]"-RM" #,##0.00';
@@ -484,6 +485,9 @@ export async function exportSimulatorToExcel(
     const row = wsPayouts.addRow([m.m, m.payFt, m.payPt, m.payDoc, m.affiliate, m.payFt + m.payPt + m.payDoc + m.affiliate, m.ftEarnings, m.ptEarnings, m.docEarnings]);
     for (let c = 2; c <= 9; c++) row.getCell(c).numFmt = RM_FMT;
   });
+
+  // Sheets 7 and 8: profit and loss by year and by month
+  addProfitAndLossSheets(wb, inputs, result, scenarioName);
 
   // Browser download trigger
   const buffer = await wb.xlsx.writeBuffer();

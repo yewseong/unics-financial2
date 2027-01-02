@@ -1,6 +1,6 @@
 /* Layout of the profit simulator. Colours: navy #112D4E, blue #3F72AF, pale #DBE2EF, off-white #F9F7F7 */
-.ps { --bg: #F9F7F7; --card: #fff; --pan: #DBE2EF; --ink: #112D4E; --mut: #4a5f7c; --line: #d3dbe8; --base: #3F72AF; --sc: #112D4E; --bad: #B3341F; --good: #1f5a96; min-height: 100vh; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45; }
-.dark .ps { --bg: #0B1A2E; --card: #13294a; --pan: #10233f; --ink: #F9F7F7; --mut: #b4c3d9; --line: #2b4469; --base: #5b8fd0; --sc: #DBE2EF; --bad: #ff8d79; --good: #9cc4f5; }
+.ps { --bg: #F9F7F7; --card: #fff; --pan: #DBE2EF; --ink: #112D4E; --mut: #4a5f7c; --line: #d3dbe8; --base: #3F72AF; --sc: #112D4E; --bad: #B3341F; --good: #1f5a96; --r1: #9dbbe2; --r2: #c3d5ee; --r3: #e1e9f5; min-height: 100vh; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45; }
+.dark .ps { --bg: #0B1A2E; --card: #13294a; --pan: #10233f; --ink: #F9F7F7; --mut: #b4c3d9; --line: #2b4469; --base: #5b8fd0; --sc: #DBE2EF; --bad: #ff8d79; --good: #9cc4f5; --r1: #2d5587; --r2: #3f6ea6; --r3: #6290c6; }
 .ps *, .ps *::before { box-sizing: border-box; min-width: 0; }
 .ps button { cursor: pointer; }
 .ps :focus-visible { outline: 3px solid #6ea0dc; outline-offset: 2px; }
@@ -130,3 +130,19 @@
 .ps .tt.side td:first-child { min-width: 200px; }
 .ps .tt.pay.side tbody tr td:last-child { font-weight: 400; }
 .ps .tt.pay.side tbody tr td.dif { font-weight: 700; }
+/* 60-month charts and the profit and loss table */
+.ps .mch { display: block; width: 100%; height: 320px; touch-action: pan-y; }
+.ps .mch text { font-size: 13px; fill: var(--mut); }
+.ps .read { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 10px; font-size: 14px; }
+.ps .read strong { min-width: 74px; }
+.ps .read i { display: inline-block; width: 16px; height: 4px; margin-right: 6px; border-radius: 2px; vertical-align: 4px; }
+.ps .read i.sq { height: 12px; width: 12px; vertical-align: -1px; }
+.ps .read b { display: inline-block; min-width: 4.2em; font-variant-numeric: tabular-nums; }
+.ps .tt.pay.pnl { min-width: 860px; font-size: 15px; }
+.ps .tt.pnl td { padding-block: 7px; }
+.ps .tt.pay.pnl td:first-child { min-width: 210px; }
+.ps .tt.pay.pnl tbody tr td:last-child { font-weight: 400; }
+.ps .tt.pay.pnl tbody tr.sum td { font-weight: 700; border-top: 2px solid var(--base); }
+.ps .tt.pnl tbody tr.hdg td { padding-top: 16px; font-weight: 700; color: var(--good); text-align: left; }
+.ps .tt.pnl td:first-child, .ps .tt.pnl th:first-child { position: sticky; left: 0; background: var(--card); }
+@media (max-width: 859px) { .ps .tt.pay.pnl td:first-child { min-width: 132px; width: 132px; } .ps .tt.pay.pnl { min-width: 780px; font-size: 14px; } }

@@ -1,6 +1,6 @@
 import type { Inputs } from '../engine.ts';
 
-export type PageId = 'drivers' | 'price' | 'patients' | 'nurses' | 'partners' | 'payouts' | 'costs' | 'cash' | 'verdict';
+export type PageId = 'drivers' | 'price' | 'patients' | 'nurses' | 'partners' | 'payouts' | 'costs' | 'pnl' | 'cash' | 'verdict';
 
 export const PAGE_INPUTS: Record<PageId, { visible: (keyof Inputs)[]; more: (keyof Inputs)[] }> = {
   drivers: {
@@ -55,6 +55,11 @@ export const PAGE_INPUTS: Record<PageId, { visible: (keyof Inputs)[]; more: (key
       'mbPerVisit',
       'usdRate',
     ],
+  },
+  // Shortcuts to inputs that belong to other pages
+  pnl: {
+    visible: ['bookingFee', 'adminChargePct', 'subscription', 'visitsPerPatient', 'patientCost', 'build'],
+    more: [],
   },
   cash: {
     visible: ['funding', 'build', 'legal', 'preLaunchMonths'],

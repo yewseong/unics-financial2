@@ -8,6 +8,7 @@ import { checkViabilityTests } from '../src/utils/viability.ts';
 import { calculateNurseCost, checkMonthlyWarnings, createEmptyActualMonth } from '../src/utils/actuals.ts';
 import { sanitizeInputs } from '../src/utils/storage.ts';
 import { formatRM } from '../src/utils/format.ts';
+import { monthAmounts, yearAmounts } from '../src/utils/profitAndLoss.ts';
 
 const B = BASE_INPUTS;
 const preset = (id: string) => PRESET_SCENARIOS.find((p) => p.id === id)!.inputs;
@@ -119,6 +120,26 @@ describe('Scenarios', () => {
   });
 });
 
+describe('Profit and loss', () => {
+  it('agrees with the simulation in every month', () => {
+    for (const p of PRESET_SCENARIOS) for (const more of [{}, { bookingFee: 0 }, { subscription: 0 }, { preLaunchMonths: 0 }, { bookingFeeOnTop: true }]) {
+      const s = { ...p.inputs, ...more }, r = simulate(s);
+      for (const m of r.months) {
+        const a = monthAmounts(s, r, m);
+        expect(a.revenue).toBeCloseTo(m.income, 6);
+        expect(a.direct).toBeCloseTo(m.visitCosts + m.affiliate, 6);
+        expect(a.result).toBeCloseTo(m.net, 6);
+      }
+    }
+  });
+  it('the years add up to five-year cash', () => {
+    const r = simulate(B), years = yearAmounts(B, r);
+    expect(years.map((y) => y.name)).toEqual(['Before launch', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Total']);
+    expect(years.slice(0, 6).reduce((a, y) => a + y.amounts.result, 0)).toBeCloseTo(r.fiveYearCash, 4);
+    expect(years[6].amounts.result).toBeCloseTo(r.fiveYearCash, 4);
+  });
+});
+
 describe('Inputs and saved work', () => {
   it('every input has a definition, a note and one page', () => {
     const expected = Object.keys(B).filter((k) => k !== 'feeScale').sort();
@@ -126,9 +147,9 @@ describe('Inputs and saved work', () => {
     expect(defined.map((f) => f.key as string).sort()).toEqual(expected);
     for (const f of defined) expect(f.base).toBe(B[f.key]);
     expect(Object.keys(DEFAULT_ASSUMPTIONS_METADATA).sort()).toEqual(expected);
-    const { drivers, payouts: shortcuts, ...rest } = PAGE_INPUTS;
+    const { drivers, payouts: shortcuts, pnl, ...rest } = PAGE_INPUTS;
     expect(Object.values(rest).flatMap((p) => [...p.visible, ...p.more] as string[]).sort()).toEqual(expected);
-    expect([...drivers.visible, ...shortcuts.visible].every((k) => expected.includes(k))).toBe(true);
+    expect([...drivers.visible, ...shortcuts.visible, ...pnl.visible].every((k) => expected.includes(k))).toBe(true);
   });
   it('work saved under the old rules does not carry the old admin charge over', () => {
     const { inputs, wasMigrated } = sanitizeInputs({ basicFee: 170, adminChargePct: 25, tier1Pct: 10, tier2From: 50, freePatients: 5 });

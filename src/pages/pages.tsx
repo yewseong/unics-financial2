@@ -14,6 +14,8 @@ import { FiveYearTable } from '../components/FiveYearTable.tsx';
 import { RiskSimulation } from '../components/RiskSimulation.tsx';
 import { Bar, Box, CashChart, num, Pairs, rm, Stat, yearRows } from './parts.tsx';
 import type { PairRow } from './parts.tsx';
+import { MonthChart } from './MonthChart.tsx';
+import { ProfitAndLoss } from './ProfitAndLoss.tsx';
 
 export interface PageProps {
   inputs: Inputs;
@@ -43,6 +45,7 @@ const Drivers: React.FC<PageProps> = ({ inputs, name }) => {
   const show = (format: string, v: number) =>
     format === 'money' ? rm(v) : format === 'percent' ? `${+v.toFixed(1)}%` : format === 'decimal' ? v.toFixed(1) : num(v);
   const amount = (n: number) => rm(Math.abs(n));
+  const care = Array.from({ length: 60 }, (_, i) => careRatio(inputs, scenario, i + 1));
   const card = (group: 'revenue' | 'cost') => rows.filter((r) => r.group === group).map((r) => {
     const max = Math.max(r.base, r.scenario, 1e-9);
     return (
@@ -75,8 +78,11 @@ const Drivers: React.FC<PageProps> = ({ inputs, name }) => {
         <Stat label="Cash after 5 years" value={rm(scenario.fiveYearCash)} base={rm(base.fiveYearCash)} bad={scenario.fiveYearCash < 0} />
         <Stat label="Nurse to patient ratio, month 12" value={careRatio(inputs, scenario, 12).text} base={careRatio(B, base, 12).text} />
       </div>
-      <Box title="Patients for each nurse or doctor">
-        <Pairs rows={YEARS.map((y): PairRow => [`Month ${12 * y}`, careRatio(B, base, 12 * y).each, careRatio(inputs, scenario, 12 * y).each])} format={(n) => `1 : ${n.toFixed(1)}`} />
+      <Box title="Active nurses and doctors against active patients" legend={false}>
+        <MonthChart label="Active nurses and doctors, and active patients, for 60 months" format={num} axis={num} extra={(m) => `Ratio ${care[m - 1].text}`} series={[
+          { label: 'Nurses and doctors', color: 'var(--base)', values: care.map((c) => c.people) },
+          { label: 'Patients', color: 'var(--sc)', values: care.map((c) => c.patients) },
+        ]} />
       </Box>
       <div className="two">
         <Box title="Revenue drivers">{card('revenue')}</Box>
@@ -187,6 +193,9 @@ const Nurses: React.FC<PageProps> = ({ inputs, base, scenario }) => {
         <Box title="Nurses working at year end"><Pairs rows={yearRows(base, scenario, (r, y) => at(r, 12 * y).ft + at(r, 12 * y).pt)} format={num} /></Box>
         <Box title="Full-time nurses’ time booked at year end"><Pairs rows={yearRows(base, scenario, (r, y) => at(r, 12 * y).ftBooked)} format={pct} /></Box>
       </div>
+      <Box title="Patients for each nurse or doctor">
+        <Pairs rows={YEARS.map((y): PairRow => [`Month ${12 * y}`, careRatio(B, base, 12 * y).each, careRatio(inputs, scenario, 12 * y).each])} format={(n) => `1 : ${n.toFixed(1)}`} />
+      </Box>
       <Full><ProviderWorkTable inputs={inputs} result={scenario} /></Full>
     </>
   );
@@ -374,6 +383,7 @@ export const PAGES: { id: PageId; tab: string; panel: string; Page: React.FC<Pag
   { id: 'partners', tab: 'Partners', panel: 'Commission plan', Page: Partners },
   { id: 'payouts', tab: 'Payouts', panel: 'Payout variables', Page: Payouts },
   { id: 'costs', tab: 'Costs', panel: 'Cost variables', Page: Costs },
+  { id: 'pnl', tab: 'Profit and loss', panel: 'Key variables', Page: ProfitAndLoss },
   { id: 'cash', tab: 'Cash', panel: 'Funding variables', Page: Cash },
   { id: 'verdict', tab: 'Verdict', panel: 'Pass marks', Page: Verdict },
 ];
