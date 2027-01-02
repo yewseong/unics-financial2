@@ -66,7 +66,7 @@ export async function exportSimulatorToExcel(
     result.npv < 0
       ? `Falls short of the required ${inputs.requiredReturnPct}% annual return.`
       : allPassed
-      ? 'Meets all 8 commercial and clinical viability tests.'
+      ? 'Meets all 8 commercial viability tests.'
       : 'Positive return achieved, but specific operational checkpoints require adjustment before launch.',
   ]);
   wsSummary.addRow([]);

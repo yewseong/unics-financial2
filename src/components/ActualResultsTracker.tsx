@@ -577,7 +577,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                             <div className="flex items-center gap-1.5">
                               <CellNumberInput
                                 title="Direct nurses recruited"
-                                placeholder={c.plan.newNurses.toFixed(1)}
+                                placeholder={Math.max(0, c.plan.newNurses - c.plan.partnerNurses).toFixed(1)}
                                 value={c.actual.directNurses}
                                 onCommit={(v) => handleUpdateField(month, 'directNurses', v)}
                                 className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[38px]"
@@ -610,14 +610,13 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                             </div>
                           </div>
                         </td>
-
                         {/* Partner Channel */}
                         <td className="py-3 px-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
                               <CellNumberInput
                                 title="Partner nurses"
-                                placeholder={String(c.plan.partnerNurses)}
+                                placeholder={c.plan.partnerNurses.toFixed(1)}
                                 value={c.actual.partnerNurses}
                                 onCommit={(v) => handleUpdateField(month, 'partnerNurses', v)}
                                 className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[38px]"

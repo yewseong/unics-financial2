@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { Inputs, partnerCommission, simulate, visitEconomics } from '../src/engine.ts';
+import { partnerCommission, simulate, visitEconomics } from '../src/engine.ts';
+import type { Inputs } from '../src/engine.ts';
 import { BASE_INPUTS, PRESET_SCENARIOS } from '../src/constants/presets.ts';
 import { sanitizeInputs } from '../src/utils/storage.ts';
 

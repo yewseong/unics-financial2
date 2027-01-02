@@ -9,7 +9,7 @@ A financial viability simulation dashboard for UNICSMED's **Wound Care On Demand
 - **Two Clinical Provider Types**:
   - **Full-time providers**: Handle daytime office-hours visits (e.g. 60% of volume). Supported as either revenue-share or salaried with travel pay and statutory on-costs (EPF, SOCSO, EIS).
   - **Part-time nurses & doctors**: Work after office hours only. Nurses handle wound visits; doctors take doctor visits.
-- **Patient Acquisition & Marketing**:
+- **Patient Marketing**:
   - Patient marketing budget divided by cost per conversion (`patientCost`) plus unpaid/organic word-of-mouth patients (`freePatientsPerMonth`) up to demand ceiling `maxPatients`.
 - **Nurse Recruitment & Tiered Affiliate Partners**:
   - **Direct recruitment**: Budget divided by cost per recruited nurse (`nurseCost`) plus onboarding costs per recruit (`nurseOnboardingCost`).

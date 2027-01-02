@@ -648,13 +648,19 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 <span className="font-bold text-xs text-slate-800 block">
                   Key Strategic Assumptions, Sources & Rationale
                 </span>
-                <table className="w-full text-left text-xs border border-slate-200">
+                <table className="table-fixed w-full text-left text-xs border border-slate-200">
+                  <colgroup>
+                    <col style={{ width: '25%' }} />
+                    <col style={{ width: '27%' }} />
+                    <col style={{ width: '11%' }} />
+                    <col style={{ width: '37%' }} />
+                  </colgroup>
                   <thead className="bg-slate-100 font-semibold text-slate-700 border-b border-slate-200">
                     <tr>
-                      <th className="p-1.5">Assumption</th>
-                      <th className="p-1.5 text-right">Value</th>
-                      <th className="p-1.5 text-center w-24">Source</th>
-                      <th className="p-1.5">Note / Clinical Benchmark</th>
+                      <th className="px-1.5 py-[3px]">Assumption</th>
+                      <th className="px-1.5 py-[3px] text-right">Value</th>
+                      <th className="px-1.5 py-[3px] text-center w-24">Source</th>
+                      <th className="px-1.5 py-[3px]">Note</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-[11px]">
@@ -662,9 +668,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                       const meta = metadata[item.key] || { source: 'Estimate', note: 'Standard commercial baseline' };
                       return (
                         <tr key={item.key}>
-                          <td className="p-1.5 font-medium text-slate-900">{item.name}</td>
-                          <td className="p-1.5 text-right font-mono font-bold text-slate-800">{item.val}</td>
-                          <td className="p-1.5 text-center">
+                          <td className="px-1.5 py-[3px] font-medium text-slate-900">{item.name}</td>
+                          <td className="px-1.5 py-[3px] text-right font-mono font-bold text-slate-800">{item.val}</td>
+                          <td className="px-1.5 py-[3px] text-center">
                             <span
                               className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded ${
                                 meta.source === 'Quote received'
@@ -677,7 +683,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                               {meta.source}
                             </span>
                           </td>
-                          <td className="p-1.5 text-slate-600 truncate max-w-xs">{meta.note}</td>
+                          <td className="px-1.5 py-[3px] text-slate-600">{meta.note}</td>
                         </tr>
                       );
                     })}
@@ -693,14 +699,14 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 <table className="w-full text-left text-xs border border-slate-200">
                   <thead className="bg-slate-100 font-semibold text-slate-700 border-b border-slate-200">
                     <tr>
-                      <th className="p-1.5">Financial Metric</th>
-                      <th className="p-1.5 text-right">Before Launch</th>
-                      <th className="p-1.5 text-right">Year 1</th>
-                      <th className="p-1.5 text-right">Year 2</th>
-                      <th className="p-1.5 text-right">Year 3</th>
-                      <th className="p-1.5 text-right">Year 4</th>
-                      <th className="p-1.5 text-right">Year 5</th>
-                      <th className="p-1.5 text-right font-bold">5-Yr Total</th>
+                      <th className="px-1.5 py-[3px]">Financial Metric</th>
+                      <th className="px-1.5 py-[3px] text-right">Before Launch</th>
+                      <th className="px-1.5 py-[3px] text-right">Year 1</th>
+                      <th className="px-1.5 py-[3px] text-right">Year 2</th>
+                      <th className="px-1.5 py-[3px] text-right">Year 3</th>
+                      <th className="px-1.5 py-[3px] text-right">Year 4</th>
+                      <th className="px-1.5 py-[3px] text-right">Year 5</th>
+                      <th className="px-1.5 py-[3px] text-right font-bold">5-Yr Total</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-mono text-[10.5px]">
@@ -727,17 +733,16 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                           .filter((m) => m.m > 12 * (y - 1) && m.m <= 12 * y)
                           .reduce((a, m) => a + m[row.key], 0);
                       const totalAll = result.months.reduce((a, m) => a + m[row.key], 0);
-
                       return (
                         <tr key={row.label} className={row.isTotal ? 'bg-slate-100 font-bold' : ''}>
-                          <td className="p-1.5 font-sans font-medium text-slate-900">{row.label}</td>
-                          <td className="p-1.5 text-right">{formatRM(sumBefore)}</td>
-                          <td className="p-1.5 text-right">{formatRM(sumY(1))}</td>
-                          <td className="p-1.5 text-right">{formatRM(sumY(2))}</td>
-                          <td className="p-1.5 text-right">{formatRM(sumY(3))}</td>
-                          <td className="p-1.5 text-right">{formatRM(sumY(4))}</td>
-                          <td className="p-1.5 text-right">{formatRM(sumY(5))}</td>
-                          <td className={`p-1.5 text-right font-bold ${row.isTotal ? (totalAll >= 0 ? 'text-[#112D4E]' : 'text-[#B3341F]') : ''}`}>
+                          <td className="px-1.5 py-[3px] font-sans font-medium text-slate-900">{row.label}</td>
+                          <td className="px-1.5 py-[3px] text-right">{formatRM(sumBefore)}</td>
+                          <td className="px-1.5 py-[3px] text-right">{formatRM(sumY(1))}</td>
+                          <td className="px-1.5 py-[3px] text-right">{formatRM(sumY(2))}</td>
+                          <td className="px-1.5 py-[3px] text-right">{formatRM(sumY(3))}</td>
+                          <td className="px-1.5 py-[3px] text-right">{formatRM(sumY(4))}</td>
+                          <td className="px-1.5 py-[3px] text-right">{formatRM(sumY(5))}</td>
+                          <td className={`px-1.5 py-[3px] text-right font-bold ${row.isTotal ? (totalAll >= 0 ? 'text-[#112D4E]' : 'text-[#B3341F]') : ''}`}>
                             {formatRM(totalAll)}
                           </td>
                         </tr>

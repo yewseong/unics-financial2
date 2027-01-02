@@ -119,7 +119,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
     },
     {
       label: 'Nurse recruitment and onboarding',
-      desc: 'Direct nurse and doctor job ad acquisition and clinical credential verification',
+      desc: 'Direct nurse and doctor job ads and credential checks',
       getValue: (p: PeriodSummary) => p.nurseMarketing,
       isTotal: false,
     },

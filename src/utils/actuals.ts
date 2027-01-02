@@ -149,27 +149,28 @@ export function checkMonthlyWarnings(
   }
 
   // 5. Direct Nurses (lower is worse)
-  if (actual.directNurses !== null && plan.newNurses > 0) {
-    if (actual.directNurses < plan.newNurses * 0.8) {
+  const directPlan = Math.max(0, plan.newNurses - plan.partnerNurses);
+  if (actual.directNurses !== null && directPlan > 0) {
+    if (actual.directNurses < directPlan * 0.8 && (directPlan - actual.directNurses) >= 1.0) {
       warnings.push({
         metricKey: 'directNurses',
         label: 'Direct Nurses',
         actual: actual.directNurses,
-        plan: plan.newNurses,
-        thresholdDescription: `>20% below plan (${plan.newNurses.toFixed(1)})`,
+        plan: directPlan,
+        thresholdDescription: `>20% below plan and >=1 nurse (${directPlan.toFixed(1)})`,
       });
     }
   }
 
   // 6. Partner Nurses (lower is worse)
   if (actual.partnerNurses !== null && plan.partnerNurses > 0) {
-    if (actual.partnerNurses < plan.partnerNurses * 0.8) {
+    if (actual.partnerNurses < plan.partnerNurses * 0.8 && (plan.partnerNurses - actual.partnerNurses) >= 1.0) {
       warnings.push({
         metricKey: 'partnerNurses',
         label: 'Partner Nurses',
         actual: actual.partnerNurses,
         plan: plan.partnerNurses,
-        thresholdDescription: `>20% below plan (${plan.partnerNurses.toFixed(1)})`,
+        thresholdDescription: `>20% below plan and >=1 nurse (${plan.partnerNurses.toFixed(1)})`,
       });
     }
   }

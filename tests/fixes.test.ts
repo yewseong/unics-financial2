@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA } from '../src/constants/presets.ts';
-import { Inputs, simulate } from '../src/engine.ts';
+import { simulate } from '../src/engine.ts';
+import type { Inputs } from '../src/types.ts';
 import { formatRM } from '../src/utils/format.ts';
 import { calculateProfitDrivers } from '../src/utils/drivers.ts';
 import { sanitizeInputs, INPUT_LIMITS, loadStoredActuals, filterValidAssumptionsMetadata } from '../src/utils/storage.ts';
@@ -340,28 +341,24 @@ describe('Prompt 11 Driver Comparison & Input Coverage Tests', () => {
   });
 
   it('Every one of the 91 inputs appears on exactly one of pages 2 to 7 (or page 1 shortcuts)', () => {
-    // List of input keys assigned across pages 2 to 7 per prompt specification:
-    const priceKeys = ['basicFee', 'advancedFee', 'bookingFee', 'adminChargePct', 'boughtViaUnicsmedPct', 'specialistFee', 'assessmentFee', 'basicSharePct', 'advancedSharePct', 'bookingFeeOnTop', 'chargeOnConsumables', 'doctorFee', 'doctorChargePct', 'doctorSharePct', 'consumables', 'productMarginPct', 'shippingPct', 'lateCancelPct', 'gatewayPct', 'gatewayFlat', 'messaging', 'insurance', 'refundPct'];
-    const patientsKeys = ['patientCost', 'patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'freePatients', 'visitsPerPatient', 'patientBudgetY4', 'patientBudgetY5', 'freeGrowthPct', 'maxPatients', 'visitsPerMonth', 'officeHoursPct'];
-    const nursesKeys = ['nurseCost', 'nurseBudgetEarly', 'nurseBudgetLater', 'nursesPerPartner', 'tier1Pct', 'tier2Pct', 'tier3Pct', 'affiliates', 'commissionBase', 'tier2From', 'tier3From', 'partnersStart', 'partnersJoining', 'partnersLeavingPct', 'ftSalaried', 'ftStart', 'ftSharePct', 'ftVisits', 'ftLeavingPct', 'travelPay', 'ptStart', 'ptVisits', 'ptLeavingPct', 'docStart', 'docJoining', 'docVisits', 'docLeavingPct', 'doctorCost', 'onboardingCost'];
-    const costsKeys = ['teamY1', 'teamY2', 'teamY3', 'officeStartMonth', 'officeRent', 'visitsPerHire', 'teamY4', 'teamY5', 'employerPct', 'hirePay', 'firstHireMonth', 'officeSetup', 'otherRunning', 'penTest', 'useCloudflare', 'otherSoftwareUsd', 'mbPerVisit', 'usdRate'];
-    const cashKeys = ['funding', 'build', 'legal', 'preLaunchMonths', 'feeScale'];
-    const verdictKeys = ['requiredReturnPct', 'minNursePay', 'minDoctorPay', 'ftIncome'];
+    const { PAGE_INPUTS } = require('../src/constants/pageInputs.ts');
+    const allAssigned = new Set<string>();
+    const pageKeysList: (keyof Inputs)[] = [];
 
-    const allAssigned = new Set([
-      ...priceKeys,
-      ...patientsKeys,
-      ...nursesKeys,
-      ...costsKeys,
-      ...cashKeys,
-      ...verdictKeys,
-    ]);
+    for (const pageId of Object.keys(PAGE_INPUTS) as (keyof typeof PAGE_INPUTS)[]) {
+      const p = PAGE_INPUTS[pageId];
+      const pageAll = [...p.visible, ...p.more];
+      for (const k of pageAll) {
+        allAssigned.add(k);
+        pageKeysList.push(k);
+      }
+    }
 
     const baseInputKeys = Object.keys(BASE_INPUTS);
     expect(baseInputKeys.length).toBe(91);
 
     for (const key of baseInputKeys) {
-      expect(allAssigned.has(key)).toBe(true);
+      expect(allAssigned.has(key as any)).toBe(true);
     }
     expect(allAssigned.size).toBe(91);
   });
