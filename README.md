@@ -4,30 +4,47 @@ A financial viability simulation dashboard for UNICSMED's **Wound Care On Demand
 
 ---
 
-## 1. Cost Model & Engine Features (Prompt 5 Specification)
+## 1. Cost Model & Engine Features (Prompt 7 Specification)
 
 - **Two Clinical Provider Types**:
   - **Full-time providers**: Handle daytime office-hours visits (e.g. 60% of volume). Supported as either revenue-share or salaried with travel pay and statutory on-costs (EPF, SOCSO, EIS).
-  - **Part-time nurses**: Handle evening and weekend after-hours visits. Paid per visit.
-- **Doctor Visits**:
-  - Specific visit allocation for patients requiring attending doctor care after hours.
-  - Dedicated doctor visit fee, platform commission, and minimum doctor pay threshold.
-- **Bootstrap Core Team Costs**:
-  - Stepped monthly pay for core founders/team in Years 1 through 5 (`teamY1` to `teamY5`), loaded with employer statutory contributions.
-  - Extra operational staff hired incrementally as visit thresholds are crossed (`visitsPerHire`, `hirePay`, `firstHireMonth`).
-  - Office costs deferred until physical expansion month (`officeStartMonth`).
-- **Seven Viability Tests**:
-  1. *Each visit makes money*: Kept per visit (`unit.contribution - payrollPerVisit > 0`).
-  2. *Patient value ≥ 3× marketing*: Lifetime margin covers acquisition costs.
+  - **Part-time nurses & doctors**: Work after office hours only. Nurses handle wound visits; doctors take doctor visits.
+- **Patient Acquisition & Marketing**:
+  - Patient marketing budget divided by cost per conversion (`patientCost`) plus unpaid/organic word-of-mouth patients (`freePatientsPerMonth`) up to demand ceiling `maxPatients`.
+- **Nurse Recruitment & Tiered Affiliate Partners**:
+  - **Direct recruitment**: Budget divided by cost per recruited nurse (`nurseCost`) plus onboarding costs per recruit (`nurseOnboardingCost`).
+  - **Tiered affiliate partner programme**:
+    - Bronze tier (`tier1Pct`, default 10%) up to `tier2From` bookings.
+    - Silver tier (`tier2Pct`, default 15%) from `tier2From` to `tier3From` bookings.
+    - Gold tier (`tier3Pct`, default 20%) starting from `tier3From` bookings.
+    - Commission applied to partner-sourced nurses' bookings, calculated on choice of:
+      0 = Booking fee (`bookingFee`)
+      1 = Visit fee (`visitFee`)
+      2 = Admin charge (`bookingFee - paymentFee - travelPay`)
+- **Bootstrap Core Team Costs (Years 1–2)**:
+  - Stepped monthly pay for core founders/team in Years 1 through 5 (`teamY1` to `teamY5`), loaded with employer statutory contributions (`epfSocsoPct`).
+  - Extra operational staff hired incrementally only starting from month 25 (`firstHireMonth = 25`, `visitsPerHire`, `hirePay`).
+  - Office rental and utilities deferred until expansion in month 25 (`officeStartMonth = 25`).
+- **Configurable Booking Fee**:
+  - `bookingFee` (base RM50) is fully user-configurable, removing hardcoded calculations across the simulator.
+- **Eight Viability Tests**:
+  1. *Each visit makes money*: Kept per visit (`unit.contribution - payrollPerVisit - affiliatePerVisit > 0`).
+  2. *Patient value ≥ 3× marketing*: Lifetime margin covers acquisition costs (`patientValue >= 3 * patientCost`).
   3. *Monthly break-even within 36 months*: Sustained monthly operating profitability.
   4. *Funding covers deepest point*: Committed capital pool covers maximum cumulative cash deficit.
   5. *Beats required annual return*: Discounted 5-year cash flows yield NPV ≥ RM0.
   6. *Providers earn enough to stay*: Competitive take-home for nurses and doctors.
   7. *Full-time earnings realistic by Month 12*: Target income achieved or salaried.
+  8. *Demand can be served*: Lost visits do not exceed 5% of cumulative demand (`lostPct <= 5%`).
+- **Dedicated Recruitment Tab**:
+  - Part 1: Patient spend sensitivity bars (0.5×, 1×, 1.5×, 2×, 3× marketing spend vs patient visits and net margin).
+  - Part 2: Partner tier earnings table showing Bronze, Silver, and Gold rates, monthly bookings, and affiliate earnings.
+  - Part 3: Partners vs direct recruitment comparison (onboarding vs commission cost per recruit).
+  - Part 4: Monthly recruitment snapshot table across milestones (M3, 6, 12, 24, 36, 60).
 - **Monte Carlo Risk Simulation**:
   - 2,000-run simulation with triangular parameter distributions and shared core-team pay scaling factor.
-- **Interactive Waterfall & Workload Tables**:
-  - One-visit cash waterfall reconciling patient billings to net platform contribution.
+- **Waterfall & Workload Tables**:
+  - One-visit cash waterfall reconciling patient billings to net platform contribution after partner commission.
   - Provider capacity and booking utilization table (*"Is there enough work for each kind of provider?"*).
   - Multi-tab Excel workbook export and 3-page A4 Board Memorandum PDF export.
 
@@ -65,44 +82,41 @@ The simulation engine models monthly hosting bills based on published vendor pri
   - Redis Key-Value Store (1 GB): $20/mo
   - *Subtotal*: $315/mo
 - **Photo Storage**: Stored on Cloudflare R2 ($0.0185/GB over 10 GB).
-- **Exchange Rate**: Converted from USD to Malaysian Ringgit via `usdRate` (default 4.45 RM/USD).
+- **Exchange Rate**: Converted from USD to Malaysian Ringgit via `usdRate` (default 4.16 RM/USD).
 
 ---
 
 ## 3. Deploying the Simulator
 
-### Option A: Deploy on Render
+### Option A: Deploy on Render (Static Site)
 
-#### As a Static Site (Fastest & Simplest)
-1. In the Render Dashboard, click **New +** > **Static Site**.
+1. In the **Render Dashboard**, click **New +** > **Static Site**.
 2. Connect your Git repository.
-3. Configure settings:
+3. Configure the build parameters:
+   - **Name**: `unicsmed-simulator`
+   - **Branch**: `main` (or default branch)
    - **Build Command**: `npm run build`
    - **Publish Directory**: `dist`
-4. Click **Create Static Site**.
-
-#### As a Node.js Web Service (Full-Stack)
-1. In the Render Dashboard, click **New +** > **Web Service**.
-2. Connect your Git repository.
-3. Configure settings:
-   - **Runtime**: `Node`
-   - **Build Command**: `npm run build`
-   - **Start Command**: `npm run start` (or `node server.ts`)
-   - **Environment Variables**: Add any secrets or port bindings (`PORT=3000`).
-4. Click **Create Web Service**.
-
----
+4. Configure SPA client routing:
+   - Under **Redirects/Rewrites**, add a rewrite rule:
+     - **Source**: `/*`
+     - **Destination**: `/index.html`
+     - **Action**: `Rewrite`
+5. Click **Create Static Site**.
 
 ### Option B: Deploy on Cloudflare Pages
 
-1. In the Cloudflare Dashboard, navigate to **Workers & Pages** > **Create application** > **Pages** > **Connect to Git**.
+1. In the **Cloudflare Dashboard**, navigate to **Workers & Pages** > **Create application** > **Pages** > **Connect to Git**.
 2. Select your repository.
 3. Configure the build settings:
    - **Framework Preset**: `Vite`
    - **Build Command**: `npm run build`
    - **Build Output Directory**: `dist`
    - **Root Directory**: `/` (or leave blank)
-4. Click **Save and Deploy**. Cloudflare edge nodes will build and distribute the app globally.
+4. Enable Single Page Application (SPA) routing:
+   - Cloudflare Pages serves `dist/index.html` automatically for unmatched paths.
+5. In your Firebase Console, navigate to **Authentication** > **Settings** > **Authorized domains** and add your Cloudflare custom domain (e.g., `simulator.unicsmed.com` or `*.pages.dev`).
+6. Click **Save and Deploy**. Cloudflare edge nodes will distribute the app globally with ultra-low latency.
 
 ---
 
@@ -115,8 +129,8 @@ npm install
 # Start development server
 npm run dev
 
-# Run automated engine verification tests
-npx tsx test_engine.ts
+# Run automated tests
+npm test
 
 # Production build
 npm run build

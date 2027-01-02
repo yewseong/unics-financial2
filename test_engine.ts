@@ -1,4 +1,4 @@
-import { Inputs, simulate } from './src/engine.ts';
+import { Inputs, partnerCommission, simulate, visitEconomics } from './src/engine.ts';
 
 export const BASE_INPUTS: Inputs = {
   // Prices
@@ -10,6 +10,7 @@ export const BASE_INPUTS: Inputs = {
   advancedSharePct: 40,
   adminChargePct: 25,
   minNursePay: 110,
+  bookingFee: 50,
   bookingFeeOnTop: false,
   chargeOnConsumables: false,
 
@@ -20,18 +21,43 @@ export const BASE_INPUTS: Inputs = {
   minDoctorPay: 250,
 
   // Demand
-  startPatients: 15,
-  growthPct: 8,
+  patientCost: 120,
+  patientBudgetY1: 3000,
+  patientBudgetY2: 7000,
+  patientBudgetY3: 15000,
+  patientBudgetY4: 20000,
+  patientBudgetY5: 20000,
+  freePatients: 5,
+  freeGrowthPct: 5,
   maxPatients: 200,
   visitsPerPatient: 12,
   visitsPerMonth: 10,
   officeHoursPct: 60,
-  marketingPerPatient: 120,
   lateCancelPct: 4,
+
+  // Recruiting nurses directly
+  nurseCost: 200,
+  nurseBudgetEarly: 200,
+  nurseBudgetLater: 400,
+  ftSharePct: 25,
+  doctorCost: 400,
+  onboardingCost: 150,
+
+  // Affiliate partners who recruit nurses
+  affiliates: true,
+  partnersStart: 3,
+  partnersJoining: 0.5,
+  partnersLeavingPct: 3,
+  nursesPerPartner: 0.2,
+  commissionBase: 0,
+  tier1Pct: 10,
+  tier2Pct: 15,
+  tier3Pct: 20,
+  tier2From: 50,
+  tier3From: 150,
 
   // Full-time providers (not doctors)
   ftStart: 4,
-  ftJoining: 1,
   ftLeavingPct: 3,
   ftVisits: 80,
   ftIncome: 4000,
@@ -40,15 +66,12 @@ export const BASE_INPUTS: Inputs = {
 
   // Part-time providers, after work hours
   ptStart: 10,
-  ptJoining: 2,
   ptLeavingPct: 3,
   ptVisits: 16,
-
   docStart: 2,
   docJoining: 0.5,
   docLeavingPct: 3,
   docVisits: 10,
-  onboardingCost: 150,
 
   // Products
   consumables: 40,
@@ -77,6 +100,7 @@ export const BASE_INPUTS: Inputs = {
   officeSetup: 15000,
   officeStartMonth: 25,
   otherRunning: 2000,
+  penTest: 35000,
 
   // Hosting
   useCloudflare: false,
@@ -85,7 +109,6 @@ export const BASE_INPUTS: Inputs = {
   otherSoftwareUsd: 50,
 
   // Launch and funding
-  penTest: 35000,
   build: 180000,
   legal: 50000,
   preLaunchMonths: 4,
@@ -97,11 +120,12 @@ export const BASE_INPUTS: Inputs = {
 export const CAUTIOUS_INPUTS: Inputs = {
   ...BASE_INPUTS,
   adminChargePct: 22,
-  startPatients: 8,
-  growthPct: 5,
+  patientCost: 200,
+  freePatients: 3,
+  freeGrowthPct: 3,
   maxPatients: 120,
   visitsPerPatient: 8,
-  marketingPerPatient: 200,
+  nursesPerPartner: 0.1,
   ftVisits: 60,
   ptVisits: 12,
   build: 250000,
@@ -110,14 +134,18 @@ export const CAUTIOUS_INPUTS: Inputs = {
 
 export const AMBITIOUS_INPUTS: Inputs = {
   ...BASE_INPUTS,
-  startPatients: 25,
-  growthPct: 10,
+  patientCost: 90,
+  patientBudgetY1: 4500,
+  patientBudgetY2: 10500,
+  patientBudgetY3: 22500,
+  patientBudgetY4: 30000,
+  patientBudgetY5: 30000,
+  freePatients: 10,
+  freeGrowthPct: 7,
   maxPatients: 350,
   visitsPerPatient: 14,
-  marketingPerPatient: 90,
-  ftJoining: 2,
-  ptJoining: 4,
-  docJoining: 1,
+  partnersJoining: 1,
+  nursesPerPartner: 0.4,
 };
 
 type ExpectedRow = {
@@ -138,85 +166,145 @@ const testCases: ExpectedRow[] = [
     name: 'Cautious',
     inputs: CAUTIOUS_INPUTS,
     contribution: 37.53,
-    breakEvenVisitsY3: 5959,
+    breakEvenVisitsY3: 1551,
     firstProfitMonth: null,
     breakEvenMonth: null,
     paybackMonth: null,
-    fundingNeeded: 1671641,
-    fiveYearCash: -1671641,
-    npv: -1184465,
+    fundingNeeded: 1593122,
+    fiveYearCash: -1593122,
+    npv: -1129900,
   },
   {
     name: 'Base case',
     inputs: BASE_INPUTS,
     contribution: 43.23,
-    breakEvenVisitsY3: 1082,
-    firstProfitMonth: 10,
+    breakEvenVisitsY3: 1373,
+    firstProfitMonth: 2,
     breakEvenMonth: 26,
     paybackMonth: 37,
-    fundingNeeded: 323081,
-    fiveYearCash: 642739,
-    npv: 257653,
+    fundingNeeded: 291907,
+    fiveYearCash: 524479,
+    npv: 209508,
   },
   {
     name: 'Ambitious',
     inputs: AMBITIOUS_INPUTS,
-    contribution: 43.19,
-    breakEvenVisitsY3: 985,
+    contribution: 42.73,
+    breakEvenVisitsY3: 1857,
+    firstProfitMonth: 1,
+    breakEvenMonth: 1,
+    paybackMonth: 15,
+    fundingNeeded: 290713,
+    fiveYearCash: 3378055,
+    npv: 2019077,
+  },
+  {
+    name: 'Base, affiliates false',
+    inputs: { ...BASE_INPUTS, affiliates: false },
+    contribution: 43.74,
+    breakEvenVisitsY3: 1189,
     firstProfitMonth: 2,
-    breakEvenMonth: 2,
-    paybackMonth: 18,
-    fundingNeeded: 293318,
-    fiveYearCash: 4257881,
-    npv: 2542329,
+    breakEvenMonth: 39,
+    paybackMonth: null,
+    fundingNeeded: 291907,
+    fiveYearCash: -46974,
+    npv: -132073,
+  },
+  {
+    name: 'Base, bookingFee 30',
+    inputs: { ...BASE_INPUTS, bookingFee: 30 },
+    contribution: 42.82,
+    breakEvenVisitsY3: 1322,
+    firstProfitMonth: 2,
+    breakEvenMonth: 26,
+    paybackMonth: 35,
+    fundingNeeded: 292028,
+    fiveYearCash: 636141,
+    npv: 275566,
+  },
+  {
+    name: 'Base, bookingFee 100',
+    inputs: { ...BASE_INPUTS, bookingFee: 100 },
+    contribution: 44.24,
+    breakEvenVisitsY3: 1519,
+    firstProfitMonth: 2,
+    breakEvenMonth: 26,
+    paybackMonth: 42,
+    fundingNeeded: 291603,
+    fiveYearCash: 245321,
+    npv: 44362,
+  },
+  {
+    name: 'Base, bookingFee 0',
+    inputs: { ...BASE_INPUTS, bookingFee: 0 },
+    contribution: 43.26,
+    breakEvenVisitsY3: 1215,
+    firstProfitMonth: 2,
+    breakEvenMonth: 26,
+    paybackMonth: 31,
+    fundingNeeded: 291897,
+    fiveYearCash: 900350,
+    npv: 434620,
+  },
+  {
+    name: 'Base, commissionBase 1',
+    inputs: { ...BASE_INPUTS, commissionBase: 1 },
+    contribution: 43.23,
+    breakEvenVisitsY3: 2238,
+    firstProfitMonth: 2,
+    breakEvenMonth: null,
+    paybackMonth: null,
+    fundingNeeded: 594432,
+    fiveYearCash: -594432,
+    npv: -460433,
+  },
+  {
+    name: 'Base, patientCost 200',
+    inputs: { ...BASE_INPUTS, patientCost: 200 },
+    contribution: 43.23,
+    breakEvenVisitsY3: 1366,
+    firstProfitMonth: 19,
+    breakEvenMonth: 50,
+    paybackMonth: null,
+    fundingNeeded: 436321,
+    fiveYearCash: -375083,
+    npv: -369233,
   },
   {
     name: 'Base, ftSalaried true',
     inputs: { ...BASE_INPUTS, ftSalaried: true },
-    contribution: 160.32,
-    breakEvenVisitsY3: 331,
-    firstProfitMonth: 15,
-    breakEvenMonth: 15,
-    paybackMonth: 26,
-    fundingNeeded: 368098,
-    fiveYearCash: 5818830,
-    npv: 3273078,
+    contribution: 151.94,
+    breakEvenVisitsY3: 468,
+    firstProfitMonth: 1,
+    breakEvenMonth: 1,
+    paybackMonth: 13,
+    fundingNeeded: 290713,
+    fiveYearCash: 6118681,
+    npv: 3650380,
   },
   {
     name: 'Base, useCloudflare true',
     inputs: { ...BASE_INPUTS, useCloudflare: true },
     contribution: 43.23,
-    breakEvenVisitsY3: 1050,
-    firstProfitMonth: 10,
+    breakEvenVisitsY3: 1355,
+    firstProfitMonth: 2,
     breakEvenMonth: 26,
     paybackMonth: 36,
-    fundingNeeded: 319620,
-    fiveYearCash: 693749,
-    npv: 289818,
+    fundingNeeded: 290575,
+    fiveYearCash: 573167,
+    npv: 240277,
   },
   {
     name: 'Base, preLaunchMonths 0',
     inputs: { ...BASE_INPUTS, preLaunchMonths: 0 },
     contribution: 43.23,
-    breakEvenVisitsY3: 1082,
-    firstProfitMonth: 10,
+    breakEvenVisitsY3: 1373,
+    firstProfitMonth: 2,
     breakEvenMonth: 26,
-    paybackMonth: 36,
-    fundingNeeded: 299768,
-    fiveYearCash: 666052,
-    npv: 300050,
-  },
-  {
-    name: 'Base, ftJoining 0.5',
-    inputs: { ...BASE_INPUTS, ftJoining: 0.5 },
-    contribution: 43.38,
-    breakEvenVisitsY3: 1063,
-    firstProfitMonth: 10,
-    breakEvenMonth: 26,
-    paybackMonth: 42,
-    fundingNeeded: 322481,
-    fiveYearCash: 264606,
-    npv: 40606,
+    paybackMonth: 35,
+    fundingNeeded: 268593,
+    fiveYearCash: 547792,
+    npv: 250192,
   },
 ];
 
@@ -243,7 +331,7 @@ for (const tc of testCases) {
   const sumNet = Math.round(res.months.reduce((acc, m) => acc + m.net, 0));
   const netMatchesCash = Math.abs(sumNet - fyc) <= 1;
 
-  // Additional check: in every month, visits done plus visits lost equal demand
+  // In every month, visits done plus visits lost equal demand
   const demandBalanced = res.months.every((m) => {
     if (m.m <= 0) return true;
     const totalVisitsLost = m.lostOfficeHours + m.lostAfterHours + m.lostDoctor;
@@ -277,24 +365,61 @@ for (const tc of testCases) {
     console.error(`  demand balanced: ${demandBalanced}`);
   } else {
     console.log(`PASSED: ${tc.name}`);
-    console.log(`  contribution=${c}, bevY3=${bevY3}, fpm=${fpm}, bem=${bem}, pbm=${pbm}, fn=${fn}, fyc=${fyc}, npv=${npv}, sumNetMatches=${netMatchesCash}, demandBalanced=${demandBalanced}`);
+    console.log(`  contribution=${c}, bevY3=${bevY3}, fpm=${fpm}, bem=${bem}, pbm=${pbm}, fn=${fn}, fyc=${fyc}, npv=${npv}`);
   }
 }
 
-// Check base case office and hires in months 1 to 24:
+// Invariant 1: Base case office and hires in months 1 to 24 are 0
 const baseRes = simulate(BASE_INPUTS);
 const months1to24 = baseRes.months.filter((m) => m.m >= 1 && m.m <= 24);
 const officeIsZeroM1to24 = months1to24.every((m) => m.office === 0);
 const hiresIsZeroM1to24 = months1to24.every((m) => m.hires === 0);
-console.log(`Base case months 1-24 office is zero: ${officeIsZeroM1to24}`);
-console.log(`Base case months 1-24 hires is zero: ${hiresIsZeroM1to24}`);
+console.log(`Invariant: Base case months 1-24 office is zero: ${officeIsZeroM1to24}`);
+console.log(`Invariant: Base case months 1-24 hires is zero: ${hiresIsZeroM1to24}`);
+if (!officeIsZeroM1to24 || !hiresIsZeroM1to24) allPassed = false;
 
-if (!officeIsZeroM1to24 || !hiresIsZeroM1to24) {
-  allPassed = false;
-}
+// Invariant 2: A bookingFee of 0 gives no forfeited fees, one payment fee per visit, and with commissionBase 0 no partner commission
+const zeroBookingRes = simulate({ ...BASE_INPUTS, bookingFee: 0, commissionBase: 0 });
+const zeroBookingUnit = visitEconomics({ ...BASE_INPUTS, bookingFee: 0 }, 'nurse');
+const zeroForfeit = zeroBookingUnit.forfeitNet === 0;
+// One payment fee means gateway = patientPays * gatewayPct / 100 + (1 + 0) * gatewayFlat
+const expectedGateway = zeroBookingUnit.patientPays * BASE_INPUTS.gatewayPct / 100 + 1 * BASE_INPUTS.gatewayFlat;
+const gatewayIsOnePayment = Math.abs(zeroBookingUnit.gateway - expectedGateway) < 0.001;
+const zeroPartnerCommission = zeroBookingRes.months.every((m) => m.affiliate === 0);
+console.log(`Invariant: bookingFee 0 forfeit is 0: ${zeroForfeit}`);
+console.log(`Invariant: bookingFee 0 gateway has 1 flat fee: ${gatewayIsOnePayment}`);
+console.log(`Invariant: bookingFee 0 commissionBase 0 partner commission is 0: ${zeroPartnerCommission}`);
+if (!zeroForfeit || !gatewayIsOnePayment || !zeroPartnerCommission) allPassed = false;
+
+// Invariant 3: Commission is 0 in every month when affiliates is false
+const noAffiliatesRes = simulate({ ...BASE_INPUTS, affiliates: false });
+const commissionZeroWhenNoAffiliates = noAffiliatesRes.months.every((m) => m.affiliate === 0);
+console.log(`Invariant: affiliates false gives 0 commission every month: ${commissionZeroWhenNoAffiliates}`);
+if (!commissionZeroWhenNoAffiliates) allPassed = false;
+
+// Invariant 4: partnerCommission with base inputs, 10 partners, 1000 visits and RM50 base returns 8750
+const commTest = partnerCommission(BASE_INPUTS, 10, 1000, 50);
+const partnerCommissionIs8750 = Math.abs(commTest - 8750) < 0.001;
+console.log(`Invariant: partnerCommission(10, 1000, 50) = ${commTest} (expected 8750): ${partnerCommissionIs8750}`);
+if (!partnerCommissionIs8750) allPassed = false;
+
+// Invariant 5: A scenario saved with the old inputs opens without errors
+const oldScenarioSample = {
+  basicFee: 150,
+  startNurses: 8,
+  nursesJoining: 1.5,
+  marketingPerPatient: 135,
+  team: 12000,
+  cloud: 250,
+};
+const { inputs: migratedInputs, wasMigrated } = (await import('./src/utils/storage.ts')).sanitizeInputs(oldScenarioSample);
+const migrationSuccessful = wasMigrated && migratedInputs.patientCost === 135 && migratedInputs.basicFee === 150 && migratedInputs.bookingFee === 50;
+console.log(`Invariant: Old scenario migration test: ${migrationSuccessful}`);
+if (!migrationSuccessful) allPassed = false;
 
 if (!allPassed) {
+  console.error('TESTS FAILED!');
   process.exit(1);
 } else {
-  console.log('ALL SIMULATOR ENGINE TESTS AND INVARIANTS PASSED PERFECTLY!');
+  console.log('\nALL 12 SIMULATOR TESTS AND ALL INVARIANTS PASSED 100%!');
 }

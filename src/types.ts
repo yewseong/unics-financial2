@@ -1,5 +1,7 @@
 import { Inputs, Month, simulate } from './engine.ts';
 
+export type { Inputs, Month };
+
 export type SimulationResult = ReturnType<typeof simulate>;
 
 export type ScenarioPreset = {
@@ -14,6 +16,8 @@ export type SavedScenario = {
   name: string;
   timestamp: number;
   inputs: Inputs;
+  metadata?: AssumptionsMetadataMap;
+  actuals?: ActualMonthData[];
 };
 
 export type InputFieldDef = {
@@ -28,14 +32,21 @@ export type InputFieldDef = {
   helpText: string;
 };
 
+export type ChoiceOption = {
+  value: boolean | number;
+  label: string;
+};
+
 export type ChoiceFieldDef = {
   key: keyof Inputs;
   label: string;
   groupTitle: string;
-  falseLabel: string;
-  trueLabel: string;
-  base: boolean;
+  options: ChoiceOption[];
+  base: boolean | number;
   helpText?: string;
+  // Legacy compatibility helpers if referenced
+  falseLabel?: string;
+  trueLabel?: string;
 };
 
 export type InputCategory = {
@@ -85,14 +96,19 @@ export type AssumptionMetadata = {
   note: string;
 };
 
-export type AssumptionsMetadataMap = Record<keyof Inputs, AssumptionMetadata>;
+export type AssumptionsMetadataMap = Partial<Record<keyof Inputs, AssumptionMetadata>>;
 
 export type ActualMonthData = {
   month: number;
-  newPatients: number;
-  visits: number;
   ft: number;
   pt: number;
   doctors: number;
+  marketingSpend: number;
+  paidPatients: number;
+  directNurses: number;
+  recruitmentSpend: number;
+  partnerNurses: number;
+  commissionPaid: number;
+  visits: number;
   net: number;
 };

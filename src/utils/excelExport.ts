@@ -1,16 +1,27 @@
-import * as XLSX from 'xlsx';
 import { Inputs } from '../engine.ts';
 import { SimulationResult, AssumptionsMetadataMap, RiskResult } from '../types.ts';
 import { INPUT_CATEGORIES } from '../constants/presets.ts';
+import { checkViabilityTests } from './viability.ts';
 
-export function exportSimulatorToExcel(
+const RM_FMT = '"RM" #,##0;[Red]"-RM" #,##0';
+const RM_CENTS_FMT = '"RM" #,##0.00;[Red]"-RM" #,##0.00';
+const PCT_FMT = '0.0%';
+
+export async function exportSimulatorToExcel(
   inputs: Inputs,
   result: SimulationResult,
   metadata: AssumptionsMetadataMap,
   scenarioName: string,
-  riskData?: RiskResult | null
+  riskData?: RiskResult | null,
+  uncertaintyLabel: string = 'Informed estimates'
 ) {
-  const wb = XLSX.utils.book_new();
+  // Dynamic import of exceljs per Prompt 8 Item 28
+  const ExcelJSModule = await import('exceljs');
+  const ExcelJS = (ExcelJSModule.default || ExcelJSModule) as typeof import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'UNICSMED Simulator';
+  wb.created = new Date();
+
   const dateStr = new Date().toLocaleDateString('en-MY', {
     year: 'numeric',
     month: 'short',
@@ -26,86 +37,109 @@ export function exportSimulatorToExcel(
     else if (m.source === 'Pilot result') pilotCount++;
   });
 
-  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
+  const keptPerVisit = result.keptPerVisit;
   const m12 = result.months.find((m) => m.m === 12);
   const m12Earnings = m12 ? m12.ftEarnings : 0;
 
-  const test1 = keptPerVisit > 0;
-  const test2 = result.patientValue >= 3 * inputs.marketingPerPatient || inputs.marketingPerPatient === 0;
-  const test3 = result.breakEvenMonth !== null && result.breakEvenMonth <= 36;
-  const test4 = result.fundingNeeded <= inputs.funding;
-  const test5 = result.npv >= 0;
-  const test6 = result.kinds.nurse.providerKeeps >= inputs.minNursePay && (inputs.doctorSharePct <= 0 || result.kinds.doctor.providerKeeps >= inputs.minDoctorPay);
-  const test7 = inputs.ftSalaried || m12Earnings >= inputs.ftIncome;
-
-  const allTestsPassed = test1 && test2 && test3 && test4 && test5 && test6 && test7;
-
-  let verdict = 'Not viable as set';
-  if (result.npv >= 0 && allTestsPassed) {
-    verdict = 'Viable';
-  } else if (result.npv >= 0) {
-    verdict = 'Viable with fixes';
-  }
+  const { allTests, allPassed, verdict } = checkViabilityTests(inputs, result);
 
   // -------------------------------------------------------------
   // Sheet 1: Summary
   // -------------------------------------------------------------
-  const summaryAoa: (string | number)[][] = [
-    ['UNICSMED VIABILITY SIMULATOR - EXECUTIVE SUMMARY'],
-    ['Scenario Name', scenarioName],
-    ['Report Date', dateStr],
-    ['Currency', 'MYR (Malaysian Ringgit - RM)'],
-    [],
-    ['EXECUTIVE VERDICT', verdict],
-    ['Verdict Detail', result.npv < 0
+  const wsSummary = wb.addWorksheet('Summary');
+  wsSummary.columns = [
+    { width: 42 },
+    { width: 26 },
+    { width: 36 },
+  ];
+
+  wsSummary.addRow(['UNICSMED VIABILITY SIMULATOR - STRATEGIC SUMMARY']);
+  wsSummary.addRow(['Scenario Name', scenarioName]);
+  wsSummary.addRow(['Report Date', dateStr]);
+  wsSummary.addRow(['Currency', 'MYR (Malaysian Ringgit - RM)']);
+  wsSummary.addRow(['Uncertainty Level', uncertaintyLabel]);
+  wsSummary.addRow([]);
+
+  wsSummary.addRow(['COMMERCIAL VERDICT', verdict]);
+  wsSummary.addRow([
+    'Verdict Detail',
+    result.npv < 0
       ? `Falls short of the required ${inputs.requiredReturnPct}% annual return.`
-      : allTestsPassed
-      ? 'Meets all 7 financial viability tests.'
-      : 'Positive return, but requires adjustments to operational hurdles.'],
-    [],
-    ['CORE METRICS', 'VALUE', 'BENCHMARK / CONTEXT'],
-    ['Kept per Visit', Math.round(keptPerVisit * 100) / 100, `Patient pays RM${Math.round(result.unit.patientPays)}`],
-    ['Visits / Month to Break Even in Year 3', result.breakEvenVisits[2] !== null ? Math.round(result.breakEvenVisits[2]!) : 'Never', 'Operating breakeven volume in Y3'],
-    ['Visits / Month to Break Even in Year 1', result.breakEvenVisits[0] !== null ? Math.round(result.breakEvenVisits[0]!) : 'Never', 'Operating breakeven volume in Y1'],
-    ['First Profit Month', result.firstProfitMonth !== null ? `Month ${result.firstProfitMonth}` : 'Never', 'First month with positive net'],
-    ['Sustained Break-Even Month', result.breakEvenMonth !== null ? `Month ${result.breakEvenMonth}` : 'Never', 'Target: ≤ Month 36'],
-    ['Capital Payback Month', result.paybackMonth !== null ? `Month ${result.paybackMonth}` : 'Never', 'Cumulative cash recovery'],
-    ['Deepest Funding Needed', Math.round(result.fundingNeeded), 'Maximum cumulative deficit'],
-    ['Committed Funding', inputs.funding, 'Capital allocated by UNICSMED'],
-    ['Funding Variance', Math.round(inputs.funding - result.fundingNeeded), inputs.funding >= result.fundingNeeded ? 'Surplus (Covered)' : 'Deficit'],
-    ['5-Year Net Cash', Math.round(result.fiveYearCash), 'Cumulative cash at Month 60'],
-    ['Discounted 5-Year Return (NPV)', Math.round(result.npv), `Discounted at ${inputs.requiredReturnPct}% hurdle rate`],
-    ['5-Year Payback Probability', riskData ? riskData.positiveChanceText : 'N/A', 'Based on 2,000 Monte Carlo runs'],
-    [],
-    ['ASSUMPTIONS RIGOR', 'COUNT', 'SHARE'],
-    ['Still Estimates', estimateCount, `${Math.round((estimateCount / Object.keys(metadata).length) * 100)}%`],
-    ['Quotes Received', quoteCount, `${Math.round((quoteCount / Object.keys(metadata).length) * 100)}%`],
-    ['Pilot Results', pilotCount, `${Math.round((pilotCount / Object.keys(metadata).length) * 100)}%`],
-    [],
-    ['SEVEN VIABILITY TESTS SCORECARD', 'STATUS', 'ACTUAL RESULT', 'TARGET RULE'],
-    ['1. Each visit makes money', test1 ? 'PASS' : 'FAIL', `RM${keptPerVisit.toFixed(2)}/visit`, 'Kept per visit > RM0'],
-    ['2. Patient value ≥ 3× marketing', test2 ? 'PASS' : 'FAIL', `RM${result.patientValue.toFixed(2)} vs RM${(3 * inputs.marketingPerPatient).toFixed(2)}`, 'Value ≥ 3× marketing cost'],
-    ['3. Monthly break-even ≤ 36 mos', test3 ? 'PASS' : 'FAIL', result.breakEvenMonth !== null ? `Month ${result.breakEvenMonth}` : 'Never', 'Break-even ≤ Month 36'],
-    ['4. Committed funding covers deepest point', test4 ? 'PASS' : 'FAIL', `RM${Math.round(result.fundingNeeded).toLocaleString()} vs RM${inputs.funding.toLocaleString()}`, 'Funding ≥ Deepest deficit'],
-    ['5. Beats required annual return', test5 ? 'PASS' : 'FAIL', `RM${Math.round(result.npv).toLocaleString()}`, 'Discounted return ≥ RM0'],
-    ['6. Providers earn enough to stay', test6 ? 'PASS' : 'FAIL', `Nurse RM${result.kinds.nurse.providerKeeps.toFixed(2)} (min RM${inputs.minNursePay})`, 'Provider keeps ≥ minimum pay'],
-    ['7. Full-time earnings realistic by M12', test7 ? 'PASS' : 'FAIL', inputs.ftSalaried ? 'Salaried' : `RM${Math.round(m12Earnings)}/mo vs RM${inputs.ftIncome}`, 'M12 earnings ≥ target or salaried'],
-  ];
+      : allPassed
+      ? 'Meets all 8 commercial and clinical viability tests.'
+      : 'Positive return achieved, but specific operational checkpoints require adjustment before launch.',
+  ]);
+  wsSummary.addRow([]);
 
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+  wsSummary.addRow(['CORE METRICS', 'VALUE', 'BENCHMARK / CONTEXT']);
+  const rKept = wsSummary.addRow(['Kept per Visit', keptPerVisit, `Patient pays RM${Math.round(result.unit.patientPays)}`]);
+  rKept.getCell(2).numFmt = RM_CENTS_FMT;
+
+  wsSummary.addRow(['Visits / Month to Break Even in Year 3', result.breakEvenVisits[2] !== null ? Math.round(result.breakEvenVisits[2]!) : 'Never', 'Operating breakeven volume in Y3']);
+  wsSummary.addRow(['Visits / Month to Break Even in Year 1', result.breakEvenVisits[0] !== null ? Math.round(result.breakEvenVisits[0]!) : 'Never', 'Operating breakeven volume in Y1']);
+  wsSummary.addRow(['First Profit Month', result.firstProfitMonth !== null ? `Month ${result.firstProfitMonth}` : 'Never', 'First month with positive net']);
+  wsSummary.addRow(['Sustained Break-Even Month', result.breakEvenMonth !== null ? `Month ${result.breakEvenMonth}` : 'Never', 'Target: ≤ Month 36']);
+  wsSummary.addRow(['Capital Payback Month', result.paybackMonth !== null ? `Month ${result.paybackMonth}` : 'Never', 'Cumulative cash recovery']);
+
+  const rFund = wsSummary.addRow(['Deepest Funding Needed', Math.round(result.fundingNeeded), 'Maximum cumulative deficit']);
+  rFund.getCell(2).numFmt = RM_FMT;
+
+  const rCommitted = wsSummary.addRow(['Committed Funding', inputs.funding, 'Capital allocated by UNICSMED']);
+  rCommitted.getCell(2).numFmt = RM_FMT;
+
+  const rVariance = wsSummary.addRow(['Funding Variance', Math.round(inputs.funding - result.fundingNeeded), inputs.funding >= result.fundingNeeded ? 'Surplus (Covered)' : 'Deficit']);
+  rVariance.getCell(2).numFmt = RM_FMT;
+
+  const rCash = wsSummary.addRow(['5-Year Net Cash', Math.round(result.fiveYearCash), 'Cumulative cash at Month 60']);
+  rCash.getCell(2).numFmt = RM_FMT;
+
+  const rDiscounted = wsSummary.addRow(['Discounted 5-Year Return', Math.round(result.npv), `Discounted at ${inputs.requiredReturnPct}% target return`]);
+  rDiscounted.getCell(2).numFmt = RM_FMT;
+
+  const rLost = wsSummary.addRow(['Visits Lost to Shortage (%)', result.lostPct / 100, 'Target: ≤ 5.0%']);
+  rLost.getCell(2).numFmt = PCT_FMT;
+
+  wsSummary.addRow(['5-Year Payback Probability', riskData ? riskData.positiveChanceText : 'N/A', `Based on 2,000 risk simulation runs (${uncertaintyLabel})`]);
+  wsSummary.addRow([]);
+
+  wsSummary.addRow(['ASSUMPTIONS RIGOR', 'COUNT', 'SHARE']);
+  wsSummary.addRow(['Still Estimates', estimateCount, `${Math.round((estimateCount / Object.keys(metadata).length) * 100)}%`]);
+  wsSummary.addRow(['Quotes Received', quoteCount, `${Math.round((quoteCount / Object.keys(metadata).length) * 100)}%`]);
+  wsSummary.addRow(['Pilot Results', pilotCount, `${Math.round((pilotCount / Object.keys(metadata).length) * 100)}%`]);
+  wsSummary.addRow([]);
+
+  wsSummary.addRow(['EIGHT VIABILITY TESTS SCORECARD', 'STATUS', 'ACTUAL RESULT', 'TARGET RULE']);
+  wsSummary.addRow(['1. Each visit makes money', allTests[0].passed ? 'PASS' : 'FAIL', `RM${keptPerVisit.toFixed(2)}/visit`, 'Kept per visit > RM0']);
+  wsSummary.addRow(['2. Patient value ≥ 3× conversion cost', allTests[1].passed ? 'PASS' : 'FAIL', `RM${result.patientValue.toFixed(2)} vs RM${(3 * inputs.patientCost).toFixed(2)}`, 'Value ≥ 3× conversion cost']);
+  wsSummary.addRow(['3. Monthly break-even ≤ 36 mos', allTests[2].passed ? 'PASS' : 'FAIL', result.breakEvenMonth !== null ? `Month ${result.breakEvenMonth}` : 'Never', 'Break-even ≤ Month 36']);
+  wsSummary.addRow(['4. Committed funding covers deepest point', allTests[3].passed ? 'PASS' : 'FAIL', `RM${Math.round(result.fundingNeeded).toLocaleString()} vs RM${inputs.funding.toLocaleString()}`, 'Funding ≥ Deepest deficit']);
+  wsSummary.addRow(['5. Beats required annual return', allTests[4].passed ? 'PASS' : 'FAIL', `RM${Math.round(result.npv).toLocaleString()}`, 'Return on capital ≥ RM0']);
+  wsSummary.addRow(['6. Providers earn enough to stay', allTests[5].passed ? 'PASS' : 'FAIL', `Nurse RM${result.kinds.nurse.providerKeeps.toFixed(2)} (min RM${inputs.minNursePay})`, 'Provider keeps ≥ minimum pay']);
+  wsSummary.addRow(['7. Full-timers earn living by M12', allTests[6].passed ? 'PASS' : 'FAIL', inputs.ftSalaried ? 'Salaried' : `RM${Math.round(m12Earnings)}/mo vs RM${inputs.ftIncome}`, 'M12 earnings ≥ target or salaried']);
+  wsSummary.addRow(['8. Enough providers for patients', allTests[7].passed ? 'PASS' : 'FAIL', `${result.lostPct.toFixed(1)}% lost`, 'Lost visits ≤ 5.0%']);
 
   // -------------------------------------------------------------
-  // Sheet 2: Assumptions (All 70 inputs across 12 groups)
+  // Sheet 2: Assumptions (All 90 inputs across 15 groups)
   // -------------------------------------------------------------
-  const assumptionsAoa: (string | number)[][] = [
-    ['Group', 'Parameter Name', 'Internal Key', 'Current Value', 'Unit', 'Base Value', 'Source Status', 'Rationale / Notes'],
+  const wsAssumptions = wb.addWorksheet('Assumptions');
+  wsAssumptions.columns = [
+    { width: 28 },
+    { width: 36 },
+    { width: 22 },
+    { width: 16 },
+    { width: 12 },
+    { width: 14 },
+    { width: 18 },
+    { width: 44 },
   ];
+
+  wsAssumptions.addRow(['Group', 'Parameter Name', 'Internal Key', 'Current Value', 'Unit', 'Base Value', 'Source Status', 'Rationale / Notes']);
 
   INPUT_CATEGORIES.forEach((cat) => {
     cat.fields.forEach((f) => {
       const curVal = inputs[f.key] as number;
       const meta = metadata[f.key] || { source: 'Estimate', note: '' };
-      assumptionsAoa.push([
+      const row = wsAssumptions.addRow([
         cat.title,
         f.label,
         f.key,
@@ -115,68 +149,120 @@ export function exportSimulatorToExcel(
         meta.source,
         meta.note || f.helpText,
       ]);
+      if (f.unit === 'RM') {
+        row.getCell(4).numFmt = RM_FMT;
+        row.getCell(6).numFmt = RM_FMT;
+      }
     });
 
     cat.choices?.forEach((c) => {
-      const curVal = Boolean(inputs[c.key]);
+      const curVal = inputs[c.key];
+      const selectedOption = c.options.find((opt) => opt.value === curVal)?.label || String(curVal);
+      const baseOption = c.options.find((opt) => opt.value === c.base)?.label || String(c.base);
       const meta = metadata[c.key] || { source: 'Estimate', note: '' };
-      assumptionsAoa.push([
+      wsAssumptions.addRow([
         cat.title,
         c.label,
         c.key,
-        curVal ? c.trueLabel : c.falseLabel,
+        selectedOption,
         'choice',
-        c.base ? c.trueLabel : c.falseLabel,
+        baseOption,
         meta.source,
         meta.note || c.helpText || '',
       ]);
     });
   });
 
-  const wsAssumptions = XLSX.utils.aoa_to_sheet(assumptionsAoa);
-
   // -------------------------------------------------------------
   // Sheet 3: Monthly figures
   // -------------------------------------------------------------
-  const monthlyAoa: (string | number)[][] = [
-    [
-      'Month',
-      'Phase',
-      'New Patients',
-      'Demand (Visits)',
-      'Completed Visits',
-      'FT Visits',
-      'PT Visits',
-      'Doctor Visits',
-      'Full-timers (FT)',
-      'Part-timers (PT)',
-      'Doctors',
-      'FT Booked (%)',
-      'PT Booked (%)',
-      'Doctor Booked (%)',
-      'Visits Lost',
-      'Hires',
-      'Patient Billings (RM)',
-      'UNICSMED Income (RM)',
-      'Visit Costs (RM)',
-      'Marketing & Onboarding (RM)',
-      'FT Salaries (RM)',
-      'Core Team & Hires (RM)',
-      'Office (RM)',
-      'Hosting (RM)',
-      'Other Overhead (RM)',
-      'One-Off Setup (RM)',
-      'Monthly Net (RM)',
-      'Cumulative Cash (RM)',
-    ],
+  const wsMonthly = wb.addWorksheet('Monthly figures');
+  wsMonthly.columns = [
+    { width: 16 }, // Month
+    { width: 16 }, // Phase
+    { width: 14 }, // Paid Patients
+    { width: 14 }, // Unpaid Patients
+    { width: 14 }, // New Patients
+    { width: 14 }, // Demand
+    { width: 14 }, // Visits
+    { width: 12 }, // FT Visits
+    { width: 12 }, // PT Visits
+    { width: 12 }, // Doc Visits
+    { width: 12 }, // FT
+    { width: 12 }, // PT
+    { width: 12 }, // Doctors
+    { width: 12 }, // New Nurses
+    { width: 14 }, // Partner Nurses
+    { width: 14 }, // Active Partners
+    { width: 14 }, // Partner Visits
+    { width: 18 }, // Partner Commission
+    { width: 12 }, // FT Booked
+    { width: 12 }, // PT Booked
+    { width: 14 }, // Doc Booked
+    { width: 12 }, // Visits Lost
+    { width: 10 }, // Hires
+    { width: 18 }, // Billings
+    { width: 18 }, // Income
+    { width: 16 }, // Visit Costs
+    { width: 18 }, // Patient Mkt
+    { width: 18 }, // Nurse Recr
+    { width: 16 }, // FT Payroll
+    { width: 18 }, // Core Team
+    { width: 16 }, // Office
+    { width: 16 }, // Hosting
+    { width: 16 }, // Other
+    { width: 16 }, // One-Off
+    { width: 18 }, // Monthly Net
+    { width: 20 }, // Cumulative Cash
   ];
+
+  wsMonthly.addRow([
+    'Month',
+    'Phase',
+    'Paid Patients',
+    'Unpaid Patients',
+    'New Patients',
+    'Demand (Visits)',
+    'Completed Visits',
+    'FT Visits',
+    'PT Visits',
+    'Doctor Visits',
+    'Full-timers (FT)',
+    'Part-timers (PT)',
+    'Doctors',
+    'New Nurses',
+    'Partner Nurses',
+    'Active Partners',
+    'Partner Visits',
+    'Partner Commission',
+    'FT Booked (%)',
+    'PT Booked (%)',
+    'Doctor Booked (%)',
+    'Visits Lost',
+    'Hires',
+    'Patient Billings',
+    'UNICSMED Income',
+    'Visit Costs',
+    'Patient Marketing',
+    'Nurse Recruitment',
+    'FT Salaries',
+    'Core Team & Hires',
+    'Office Rent & Utilities',
+    'Hosting',
+    'Insurance & Overhead',
+    'One-Off Setup',
+    'Monthly Net',
+    'Cumulative Cash',
+  ]);
 
   result.months.forEach((m) => {
     const isPreLaunch = m.m <= 0;
     const lostVisits = Math.max(0, m.lostOfficeHours + m.lostAfterHours + m.lostDoctor);
-    monthlyAoa.push([
+    const row = wsMonthly.addRow([
       isPreLaunch ? `Pre-Launch M${m.m}` : `Month ${m.m}`,
       isPreLaunch ? 'Pre-Launch Setup' : 'Operations',
+      Math.round(m.paidPatients),
+      Math.round(m.freePatients),
       Math.round(m.newPatients),
       Math.round(m.demand),
       Math.round(m.visits),
@@ -186,6 +272,11 @@ export function exportSimulatorToExcel(
       parseFloat(m.ft.toFixed(1)),
       parseFloat(m.pt.toFixed(1)),
       parseFloat(m.doctors.toFixed(1)),
+      parseFloat(m.newNurses.toFixed(1)),
+      parseFloat(m.partnerNurses.toFixed(1)),
+      parseFloat(m.partners.toFixed(1)),
+      Math.round(m.partnerVisits),
+      Math.round(m.affiliate),
       Math.round(m.ftBooked * 100),
       Math.round(m.ptBooked * 100),
       Math.round(m.docBooked * 100),
@@ -194,7 +285,8 @@ export function exportSimulatorToExcel(
       Math.round(m.billings),
       Math.round(m.income),
       Math.round(m.visitCosts),
-      Math.round(m.marketing),
+      Math.round(m.patientMarketing),
+      Math.round(m.nurseMarketing),
       Math.round(m.ftPayroll),
       Math.round(m.team),
       Math.round(m.office),
@@ -204,13 +296,28 @@ export function exportSimulatorToExcel(
       Math.round(m.net),
       Math.round(m.cumulative),
     ]);
+
+    // Format currency columns as RM
+    [18, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36].forEach((colIdx) => {
+      row.getCell(colIdx).numFmt = RM_FMT;
+    });
   });
 
-  const wsMonthly = XLSX.utils.aoa_to_sheet(monthlyAoa);
+  // -------------------------------------------------------------
+  // Sheet 4: Five-year result (with Before Launch column)
+  // -------------------------------------------------------------
+  const wsFiveYear = wb.addWorksheet('Five-year result');
+  wsFiveYear.columns = [
+    { width: 34 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 18 },
+  ];
 
-  // -------------------------------------------------------------
-  // Sheet 4: Five-year result (P&L Breakdown)
-  // -------------------------------------------------------------
   const preLaunchMonths = result.months.filter((m) => m.m <= 0);
   const year1Months = result.months.filter((m) => m.m >= 1 && m.m <= 12);
   const year2Months = result.months.filter((m) => m.m >= 13 && m.m <= 24);
@@ -221,144 +328,72 @@ export function exportSimulatorToExcel(
   const sumKey = (list: typeof result.months, key: keyof typeof result.months[0]) =>
     list.reduce((acc, row) => acc + (row[key] as number), 0);
 
-  const fiveYearAoa: (string | number)[][] = [
-    [
-      'Financial Metric (RM)',
-      'Pre-Launch',
-      'Year 1',
-      'Year 2',
-      'Year 3',
-      'Year 4',
-      'Year 5',
-      'Total 5-Year',
-    ],
-    [
-      'Paid by patients',
-      Math.round(sumKey(preLaunchMonths, 'billings')),
-      Math.round(sumKey(year1Months, 'billings')),
-      Math.round(sumKey(year2Months, 'billings')),
-      Math.round(sumKey(year3Months, 'billings')),
-      Math.round(sumKey(year4Months, 'billings')),
-      Math.round(sumKey(year5Months, 'billings')),
-      Math.round(sumKey(result.months, 'billings')),
-    ],
-    [
-      'UNICSMED income',
-      Math.round(sumKey(preLaunchMonths, 'income')),
-      Math.round(sumKey(year1Months, 'income')),
-      Math.round(sumKey(year2Months, 'income')),
-      Math.round(sumKey(year3Months, 'income')),
-      Math.round(sumKey(year4Months, 'income')),
-      Math.round(sumKey(year5Months, 'income')),
-      Math.round(sumKey(result.months, 'income')),
-    ],
-    [
-      'Visit costs',
-      Math.round(sumKey(preLaunchMonths, 'visitCosts')),
-      Math.round(sumKey(year1Months, 'visitCosts')),
-      Math.round(sumKey(year2Months, 'visitCosts')),
-      Math.round(sumKey(year3Months, 'visitCosts')),
-      Math.round(sumKey(year4Months, 'visitCosts')),
-      Math.round(sumKey(year5Months, 'visitCosts')),
-      Math.round(sumKey(result.months, 'visitCosts')),
-    ],
-    [
-      'Marketing and nurse onboarding',
-      Math.round(sumKey(preLaunchMonths, 'marketing')),
-      Math.round(sumKey(year1Months, 'marketing')),
-      Math.round(sumKey(year2Months, 'marketing')),
-      Math.round(sumKey(year3Months, 'marketing')),
-      Math.round(sumKey(year4Months, 'marketing')),
-      Math.round(sumKey(year5Months, 'marketing')),
-      Math.round(sumKey(result.months, 'marketing')),
-    ],
-    [
-      'Full-time provider salaries',
-      Math.round(sumKey(preLaunchMonths, 'ftPayroll')),
-      Math.round(sumKey(year1Months, 'ftPayroll')),
-      Math.round(sumKey(year2Months, 'ftPayroll')),
-      Math.round(sumKey(year3Months, 'ftPayroll')),
-      Math.round(sumKey(year4Months, 'ftPayroll')),
-      Math.round(sumKey(year5Months, 'ftPayroll')),
-      Math.round(sumKey(result.months, 'ftPayroll')),
-    ],
-    [
-      'Core team and extra staff',
-      Math.round(sumKey(preLaunchMonths, 'team')),
-      Math.round(sumKey(year1Months, 'team')),
-      Math.round(sumKey(year2Months, 'team')),
-      Math.round(sumKey(year3Months, 'team')),
-      Math.round(sumKey(year4Months, 'team')),
-      Math.round(sumKey(year5Months, 'team')),
-      Math.round(sumKey(result.months, 'team')),
-    ],
-    [
-      'Office',
-      Math.round(sumKey(preLaunchMonths, 'office')),
-      Math.round(sumKey(year1Months, 'office')),
-      Math.round(sumKey(year2Months, 'office')),
-      Math.round(sumKey(year3Months, 'office')),
-      Math.round(sumKey(year4Months, 'office')),
-      Math.round(sumKey(year5Months, 'office')),
-      Math.round(sumKey(result.months, 'office')),
-    ],
-    [
-      'Hosting and software',
-      Math.round(sumKey(preLaunchMonths, 'hosting')),
-      Math.round(sumKey(year1Months, 'hosting')),
-      Math.round(sumKey(year2Months, 'hosting')),
-      Math.round(sumKey(year3Months, 'hosting')),
-      Math.round(sumKey(year4Months, 'hosting')),
-      Math.round(sumKey(year5Months, 'hosting')),
-      Math.round(sumKey(result.months, 'hosting')),
-    ],
-    [
-      'Insurance, accounting and yearly pentest',
-      Math.round(sumKey(preLaunchMonths, 'other')),
-      Math.round(sumKey(year1Months, 'other')),
-      Math.round(sumKey(year2Months, 'other')),
-      Math.round(sumKey(year3Months, 'other')),
-      Math.round(sumKey(year4Months, 'other')),
-      Math.round(sumKey(year5Months, 'other')),
-      Math.round(sumKey(result.months, 'other')),
-    ],
-    [
-      'One-off launch and office costs',
-      Math.round(sumKey(preLaunchMonths, 'oneOff')),
-      Math.round(sumKey(year1Months, 'oneOff')),
-      Math.round(sumKey(year2Months, 'oneOff')),
-      Math.round(sumKey(year3Months, 'oneOff')),
-      Math.round(sumKey(year4Months, 'oneOff')),
-      Math.round(sumKey(year5Months, 'oneOff')),
-      Math.round(sumKey(result.months, 'oneOff')),
-    ],
-    [
-      'Result before tax',
-      Math.round(sumKey(preLaunchMonths, 'net')),
-      Math.round(sumKey(year1Months, 'net')),
-      Math.round(sumKey(year2Months, 'net')),
-      Math.round(sumKey(year3Months, 'net')),
-      Math.round(sumKey(year4Months, 'net')),
-      Math.round(sumKey(year5Months, 'net')),
-      Math.round(sumKey(result.months, 'net')),
-    ],
+  const fiveYearRows = [
+    { label: 'Paid by patients', key: 'billings' as const },
+    { label: 'UNICSMED income', key: 'income' as const },
+    { label: 'Visit costs', key: 'visitCosts' as const },
+    { label: 'Patient marketing', key: 'patientMarketing' as const },
+    { label: 'Nurse recruitment and onboarding', key: 'nurseMarketing' as const },
+    { label: 'Partner commission', key: 'affiliate' as const },
+    ...(inputs.ftSalaried ? [{ label: 'Full-time provider salaries', key: 'ftPayroll' as const }] : []),
+    { label: 'Core team and extra staff', key: 'team' as const },
+    { label: 'Office rent and utilities', key: 'office' as const },
+    { label: 'Hosting and software', key: 'hosting' as const },
+    { label: 'Insurance, accounting and pentest (other)', key: 'other' as const },
+    { label: 'One-off setup costs', key: 'oneOff' as const },
+    { label: 'Result before tax', key: 'net' as const },
   ];
 
-  const wsFiveYear = XLSX.utils.aoa_to_sheet(fiveYearAoa);
+  wsFiveYear.addRow([
+    'Financial Metric',
+    'Before Launch',
+    'Year 1',
+    'Year 2',
+    'Year 3',
+    'Year 4',
+    'Year 5',
+    'Total 5-Year',
+  ]);
+
+  fiveYearRows.forEach((r) => {
+    const row = wsFiveYear.addRow([
+      r.label,
+      Math.round(sumKey(preLaunchMonths, r.key)),
+      Math.round(sumKey(year1Months, r.key)),
+      Math.round(sumKey(year2Months, r.key)),
+      Math.round(sumKey(year3Months, r.key)),
+      Math.round(sumKey(year4Months, r.key)),
+      Math.round(sumKey(year5Months, r.key)),
+      Math.round(sumKey(result.months, r.key)),
+    ]);
+    for (let c = 2; c <= 8; c++) {
+      row.getCell(c).numFmt = RM_FMT;
+    }
+  });
 
   // -------------------------------------------------------------
-  // Sheet 5: Milestones & Provider Capacity
+  // Sheet 5: Milestones, Capacity & Recruitment
   // -------------------------------------------------------------
+  const wsCap = wb.addWorksheet('Milestones & Recruitment');
+  wsCap.columns = [
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 18 },
+    { width: 16 },
+    { width: 16 },
+    { width: 18 },
+    { width: 18 },
+  ];
+
   const milestoneMonths = [3, 6, 12, 24, 36, 60];
-  const capAoa: (string | number)[][] = [
-    ['OPERATING MILESTONES TABLE'],
-    ['Month', 'New Patients', 'Visits', 'Extra Staff (Hires)', 'Hosting (RM)', 'Monthly Net (RM)', 'Cumulative Cash (RM)'],
-  ];
+  wsCap.addRow(['OPERATING MILESTONES TABLE']);
+  wsCap.addRow(['Month', 'New Patients', 'Visits', 'Extra Staff (Hires)', 'Hosting', 'Monthly Net', 'Cumulative Cash']);
 
   milestoneMonths.forEach((mNum) => {
     const row = result.months.find((m) => m.m === mNum);
     if (row) {
-      capAoa.push([
+      const addedRow = wsCap.addRow([
         `Month ${row.m}`,
         Math.round(row.newPatients),
         Math.round(row.visits),
@@ -367,16 +402,19 @@ export function exportSimulatorToExcel(
         Math.round(row.net),
         Math.round(row.cumulative),
       ]);
+      addedRow.getCell(5).numFmt = RM_FMT;
+      addedRow.getCell(6).numFmt = RM_FMT;
+      addedRow.getCell(7).numFmt = RM_FMT;
     }
   });
 
-  capAoa.push([]);
-  capAoa.push(['IS THERE ENOUGH WORK FOR EACH KIND OF PROVIDER?']);
-  capAoa.push([
+  wsCap.addRow([]);
+  wsCap.addRow(['IS THERE ENOUGH WORK FOR EACH KIND OF PROVIDER?']);
+  wsCap.addRow([
     'Month',
     'Full-timers (FT)',
     'FT Booked (%)',
-    'FT Monthly Earnings (RM)',
+    'FT Monthly Earnings',
     'Part-time Nurses (PT)',
     'PT Booked (%)',
     'Doctors',
@@ -388,7 +426,7 @@ export function exportSimulatorToExcel(
     const row = result.months.find((m) => m.m === mNum);
     if (row) {
       const lost = Math.round(row.lostOfficeHours + row.lostAfterHours + row.lostDoctor);
-      capAoa.push([
+      const addedRow = wsCap.addRow([
         `Month ${row.m}`,
         parseFloat(row.ft.toFixed(1)),
         Math.round(row.ftBooked * 100),
@@ -399,19 +437,52 @@ export function exportSimulatorToExcel(
         Math.round(row.docBooked * 100),
         lost,
       ]);
+      addedRow.getCell(4).numFmt = RM_FMT;
     }
   });
 
-  const wsCap = XLSX.utils.aoa_to_sheet(capAoa);
+  wsCap.addRow([]);
+  wsCap.addRow(['MONTHLY RECRUITMENT SNAPSHOT']);
+  wsCap.addRow([
+    'Milestone',
+    'Paid Patients',
+    'Unpaid Patients',
+    'Marketing Spend',
+    'New Nurses',
+    'Nurses from Partners',
+    'Active Partners',
+    'Partner Commission',
+  ]);
 
-  // Append sheets
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
-  XLSX.utils.book_append_sheet(wb, wsAssumptions, 'Assumptions');
-  XLSX.utils.book_append_sheet(wb, wsMonthly, 'Monthly figures');
-  XLSX.utils.book_append_sheet(wb, wsFiveYear, 'Five-year result');
-  XLSX.utils.book_append_sheet(wb, wsCap, 'Milestones & Capacity');
+  milestoneMonths.forEach((mNum) => {
+    const row = result.months.find((m) => m.m === mNum);
+    if (row) {
+      const addedRow = wsCap.addRow([
+        `Month ${row.m}`,
+        Math.round(row.paidPatients),
+        Math.round(row.freePatients),
+        Math.round(row.patientMarketing),
+        parseFloat(row.newNurses.toFixed(1)),
+        parseFloat(row.partnerNurses.toFixed(1)),
+        parseFloat(row.partners.toFixed(1)),
+        Math.round(row.affiliate),
+      ]);
+      addedRow.getCell(4).numFmt = RM_FMT;
+      addedRow.getCell(8).numFmt = RM_FMT;
+    }
+  });
 
+  // Browser download trigger
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
   const cleanScenarioName = scenarioName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `UNICSMED_Simulator_${cleanScenarioName}_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  XLSX.writeFile(wb, filename);
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }

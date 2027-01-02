@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Inputs, Month } from '../engine.ts';
 import { SimulationResult, ScenarioPreset, AssumptionsMetadataMap } from '../types.ts';
-import { formatRM, formatNumber } from '../utils/format.ts';
+import { formatRM, formatNumber, calculateChartTicks } from '../utils/format.ts';
 import { PRESET_SCENARIOS } from '../constants/presets.ts';
 import {
   CheckCircle2,
@@ -15,6 +15,8 @@ import {
   FileSpreadsheet,
   Tag,
 } from 'lucide-react';
+
+import { checkViabilityTests } from '../utils/viability.ts';
 
 interface HeroSummaryProps {
   inputs: Inputs;
@@ -42,21 +44,20 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   // Verdict calculation
-  let verdictTitle = '';
+  const { allPassed, verdict } = checkViabilityTests(inputs, result);
+
+  let verdictTitle = verdict;
   let verdictStatus: 'viable' | 'viable-fixes' | 'not-viable' = 'not-viable';
   let verdictHeadline = '';
 
   if (result.npv < 0) {
     verdictStatus = 'not-viable';
-    verdictTitle = 'Not viable as set';
     verdictHeadline = `Not viable as set — falls short of the ${inputs.requiredReturnPct}% required yearly return benchmark.`;
-  } else if (allTestsPassed) {
+  } else if (allPassed) {
     verdictStatus = 'viable';
-    verdictTitle = 'Viable';
-    verdictHeadline = `Viable — satisfies all seven viability tests and generates ${formatRM(result.fiveYearCash, { compact: true })} in five-year net cash.`;
+    verdictHeadline = `Viable — satisfies all eight viability tests and generates ${formatRM(result.fiveYearCash, { compact: true })} in five-year net cash.`;
   } else {
     verdictStatus = 'viable-fixes';
-    verdictTitle = 'Viable with fixes';
     verdictHeadline = `Viable with fixes — positive discounted return achieved, but key operational thresholds require adjustment before launch.`;
   }
 
@@ -64,17 +65,17 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
   const y3Breakeven = result.breakEvenVisits[2];
   const y1Breakeven = result.breakEvenVisits[0];
 
-  const y3Text = y3Breakeven !== null ? `${formatNumber(Math.round(y3Breakeven))} visits/mo` : 'unachievable';
-  const y1Text = y1Breakeven !== null ? `${formatNumber(Math.round(y1Breakeven))} visits/mo in year 1` : 'no year 1 breakeven';
+  const y3Text = y3Breakeven !== null ? `${formatNumber(Math.round(y3Breakeven))} visits a month to break even in year 3` : 'unachievable';
+  const y1Text = y1Breakeven !== null ? `${formatNumber(Math.round(y1Breakeven))} visits a month to break even in year 1` : 'no year 1 breakeven';
 
   const fundingDiff = result.fundingNeeded - inputs.funding;
   const fundingText = fundingDiff > 0
     ? `deepest cash deficit requires ${formatRM(result.fundingNeeded, { compact: true })} (${formatRM(fundingDiff, { compact: true })} more than committed ${formatRM(inputs.funding, { compact: true })})`
     : `deepest cash deficit requires ${formatRM(result.fundingNeeded, { compact: true })} (fully covered by committed ${formatRM(inputs.funding, { compact: true })})`;
 
-  const summaryLine = `Requires ${y3Text} to break even in year 3 (${y1Text}); ${fundingText}.`;
+  const summaryLine = `Requires ${y3Text} (${y1Text}); ${fundingText}.`;
 
-  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
+  const keptPerVisit = result.keptPerVisit;
 
   // Chart coordinates math
   const months = result.months;
@@ -90,8 +91,11 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
   const plotWidth = width - padLeft - padRight;
   const plotHeight = height - padTop - padBottom;
 
-  const yRange = (maxCash - minCash) || 1;
-  const getY = (val: number) => padTop + plotHeight * (1 - (val - minCash) / yRange);
+  const chartTicks = calculateChartTicks(minCash, maxCash, 5);
+  const chartMin = Math.min(minCash, chartTicks[0]);
+  const chartMax = Math.max(maxCash, chartTicks[chartTicks.length - 1]);
+  const yRange = (chartMax - chartMin) || 1;
+  const getY = (val: number) => padTop + plotHeight * (1 - (val - chartMin) / yRange);
   const zeroY = getY(0);
 
   const getX = (index: number) => {
@@ -251,7 +255,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-[#0B1A2E]/50 border border-[#DBE2EF]/20 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs font-medium text-[#DBE2EF] mb-1">
-              <span>Visits/month to break even in year 3</span>
+              <span>visits a month to break even in year 3</span>
               <TrendingUp className="w-4 h-4 opacity-75" />
             </div>
             <div className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
@@ -351,9 +355,8 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
                 </linearGradient>
               </defs>
 
-              {/* Grid Lines */}
-              {[-3_000_000, -2_000_000, -1_000_000, 0, 1_000_000, 2_000_000, 3_000_000, 4_000_000, 6_000_000].map((gridVal) => {
-                if (gridVal < minCash || gridVal > maxCash) return null;
+              {/* Dynamic Grid Lines */}
+              {chartTicks.map((gridVal) => {
                 const gy = getY(gridVal);
                 const isZero = gridVal === 0;
                 return (

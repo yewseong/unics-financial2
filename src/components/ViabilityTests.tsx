@@ -13,12 +13,12 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
   inputs,
   result,
 }) => {
-  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
+  const keptPerVisit = result.keptPerVisit;
   const m12 = result.months.find((m) => m.m === 12);
   const m12Earnings = m12 ? m12.ftEarnings : 0;
 
   const test1Passed = keptPerVisit > 0;
-  const test2Passed = result.patientValue >= 3 * inputs.marketingPerPatient || inputs.marketingPerPatient === 0;
+  const test2Passed = result.patientValue >= 3 * inputs.patientCost || inputs.patientCost === 0;
   const test3Passed = result.breakEvenMonth !== null && result.breakEvenMonth <= 36;
   const test4Passed = result.fundingNeeded <= inputs.funding;
   const test5Passed = result.npv >= 0;
@@ -26,6 +26,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
   const docPayPass = inputs.doctorSharePct <= 0 || result.kinds.doctor.providerKeeps >= inputs.minDoctorPay;
   const test6Passed = nursePayPass && docPayPass;
   const test7Passed = inputs.ftSalaried || m12Earnings >= inputs.ftIncome;
+  const test8Passed = result.lostPct <= 5;
 
   const tests: ViabilityTest[] = [
     {
@@ -34,61 +35,67 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
       passed: test1Passed,
       actualText: `${formatRM(keptPerVisit)} kept per visit`,
       targetText: 'Threshold: > RM0',
-      explanation: 'Platform keeps positive net margin per visit (covering provider pay, travel and salaried payroll if employed).',
+      explanation: 'Platform keeps positive net margin per visit after partner commission, travel, and salaried provider payroll.',
     },
     {
       id: 'test-2',
-      title: 'A patient is worth at least 3 times the cost to win them',
+      title: 'A patient is worth at least 3 times the cost per conversion',
       passed: test2Passed,
-      actualText: inputs.marketingPerPatient === 0
-        ? `${formatRM(result.patientValue)} value per patient (No acquisition cost)`
-        : `${formatRM(result.patientValue)} value vs ${formatRM(3 * inputs.marketingPerPatient)} (3× ${formatRM(inputs.marketingPerPatient)} marketing)`,
-      targetText: inputs.marketingPerPatient === 0 ? 'Cost is RM0' : 'Value ≥ 3× marketing cost',
-      explanation: 'Patient cumulative lifetime margin comfortably covers patient acquisition advertising and referral costs.',
+      actualText: `${formatRM(result.patientValue)} value vs ${formatRM(3 * inputs.patientCost)} (3× ${formatRM(inputs.patientCost)})`,
+      targetText: 'Value ≥ 3× cost per conversion',
+      explanation: 'Patient cumulative lifetime margin comfortably covers customer acquisition cost (ad spend and referrals).',
     },
     {
       id: 'test-3',
-      title: 'Monthly break-even within 36 months of launch',
+      title: 'Monthly profit holds by month 36, after year 3 cost increase',
       passed: test3Passed,
       actualText: `First profit: ${result.firstProfitMonth ? `Month ${result.firstProfitMonth}` : 'Never'} · Break-even: ${result.breakEvenMonth ? `Month ${result.breakEvenMonth}` : 'Never'}`,
       targetText: 'Target: Month 36 or sooner',
-      explanation: 'Platform achieves monthly profitability and never drops back into negative monthly net after Month 36.',
+      explanation: 'Platform achieves monthly profitability and maintains sustained profit after office opening and team expansion in year 3.',
     },
     {
       id: 'test-4',
       title: 'The money committed covers the deepest point',
       passed: test4Passed,
-      actualText: `${formatRM(result.fundingNeeded)} deepest deficit vs ${formatRM(inputs.funding)} committed`,
+      actualText: `${formatRM(result.fundingNeeded)} peak deficit vs ${formatRM(inputs.funding)} committed`,
       targetText: 'Committed funds ≥ required peak cash',
-      explanation: 'Committed investment pool covers the cumulative startup losses and working capital dip.',
+      explanation: 'Committed capital allocation covers the deepest cumulative cash deficit during bootstrap and expansion.',
     },
     {
       id: 'test-5',
       title: 'Beats the required yearly return',
       passed: test5Passed,
       actualText: `${formatRM(result.npv)} value created above the ${inputs.requiredReturnPct}% yearly return`,
-      targetText: 'Discounted return ≥ RM0',
+      targetText: 'Net Present Value ≥ RM0',
       explanation: 'The discounted 5-year future cash flows clear UNICSMED’s required hurdle rate of capital.',
     },
     {
       id: 'test-6',
-      title: 'Providers earn enough to stay',
+      title: 'Pay per visit is high enough',
       passed: test6Passed,
       actualText: `Nurse: ${formatRM(result.kinds.nurse.providerKeeps)} vs ${formatRM(inputs.minNursePay)} min${
         inputs.doctorSharePct > 0 ? ` · Doctor: ${formatRM(result.kinds.doctor.providerKeeps)} vs ${formatRM(inputs.minDoctorPay)} min` : ''
       }`,
-      targetText: 'Provider take-home ≥ minimum earnings expectation',
+      targetText: 'Provider take-home ≥ minimum acceptable pay',
       explanation: 'Net earnings per visit remain competitive with private clinics and hospitals to retain providers.',
     },
     {
       id: 'test-7',
-      title: 'Full-time earnings are realistic by month 12',
+      title: 'Full-timers can earn a living by month 12',
       passed: test7Passed,
       actualText: inputs.ftSalaried
         ? `Salaried at ${formatRM(inputs.ftIncome)}/month (Passes automatically)`
         : `${formatRM(m12Earnings)}/mo in Month 12 vs target ${formatRM(inputs.ftIncome)}/mo`,
       targetText: inputs.ftSalaried ? 'Fixed salary model' : `M12 earnings ≥ ${formatRM(inputs.ftIncome)}/mo`,
       explanation: 'Full-timers generate sufficient visit volume by month 12 to match or exceed their baseline income target.',
+    },
+    {
+      id: 'test-8',
+      title: 'Enough providers for the patients',
+      passed: test8Passed,
+      actualText: `${result.lostPct.toFixed(1)}% of visits lost to provider shortage`,
+      targetText: 'Lost visits ≤ 5.0%',
+      explanation: 'Sufficient full-time and part-time nurses and doctors available to deliver required care without turning away demand.',
     },
   ];
 
@@ -100,7 +107,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Seven Viability Tests
+              Eight Viability Tests
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
               Objective operational and financial hurdles UNICSMED must satisfy before proceeding to platform launch.
@@ -108,20 +115,20 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
           </div>
 
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className={passCount === 7 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-slate-700 dark:text-slate-300'}>
-              {passCount} of 7 Tests Passing
+            <span className={passCount === 8 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-slate-700 dark:text-slate-300'}>
+              {passCount} of 8 Tests Passing
             </span>
             <div className="w-24 h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all ${passCount === 7 ? 'bg-[#3F72AF] dark:bg-[#7FA8D9]' : passCount >= 5 ? 'bg-amber-500' : 'bg-[#FF6F59]'}`}
-                style={{ width: `${(passCount / 7) * 100}%` }}
+                className={`h-full transition-all ${passCount === 8 ? 'bg-[#3F72AF] dark:bg-[#7FA8D9]' : passCount >= 6 ? 'bg-amber-500' : 'bg-[#FF6F59]'}`}
+                style={{ width: `${(passCount / 8) * 100}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* 7 Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* 8 Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {tests.map((test, index) => {
             return (
               <div

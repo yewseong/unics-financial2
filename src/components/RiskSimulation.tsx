@@ -1,45 +1,33 @@
-import React, { useState, useEffect, useTransition } from 'react';
-import { Inputs } from '../engine.ts';
+import React from 'react';
 import { RiskResult } from '../types.ts';
-import { runRiskSimulation } from '../utils/risk.ts';
 import { formatRM } from '../utils/format.ts';
-import { Dices, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Dices, ShieldCheck } from 'lucide-react';
 
-interface RiskSimulationProps {
-  inputs: Inputs;
-}
-
-type UncertaintyLevel = {
+export interface UncertaintyLevel {
   id: string;
   label: string;
   multiplier: number;
   description: string;
-};
+}
 
-const UNCERTAINTY_LEVELS: UncertaintyLevel[] = [
+export const UNCERTAINTY_LEVELS: UncertaintyLevel[] = [
   { id: 'pilot', label: 'Tested in a pilot', multiplier: 0.5, description: '±50% narrower variance based on validated pilot trials.' },
   { id: 'informed', label: 'Informed estimates', multiplier: 1.0, description: 'Baseline variance based on clinical benchmarks and nurse surveys.' },
   { id: 'guesses', label: 'Mostly guesses', multiplier: 1.5, description: '±50% wider volatility reflecting exploratory assumptions.' },
 ];
 
-export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
-  const [uncertaintyId, setUncertaintyId] = useState<string>('informed');
-  const [riskData, setRiskData] = useState<RiskResult | null>(null);
-  const [isPending, startTransition] = useTransition();
+interface RiskSimulationProps {
+  riskData: RiskResult | null;
+  uncertaintyId: string;
+  onChangeUncertainty: (id: string) => void;
+}
 
+export const RiskSimulation: React.FC<RiskSimulationProps> = ({
+  riskData,
+  uncertaintyId,
+  onChangeUncertainty,
+}) => {
   const activeLevel = UNCERTAINTY_LEVELS.find((l) => l.id === uncertaintyId) || UNCERTAINTY_LEVELS[1];
-
-  // Debounce 150ms after input changes as specified in prompt
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      startTransition(() => {
-        const result = runRiskSimulation(inputs, activeLevel.multiplier, 2000);
-        setRiskData(result);
-      });
-    }, 150);
-
-    return () => clearTimeout(timer);
-  }, [inputs, activeLevel.multiplier]);
 
   if (!riskData) {
     return (
@@ -61,34 +49,33 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
   return (
     <section id="risk" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-slate-200 dark:border-slate-800">
       <div className="space-y-6">
-        
         {/* Title and Uncertainty Selector */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <Dices className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Risk Simulation (2,000 Monte Carlo Runs)
+                Risk Simulation (2,000 Scenarios)
               </h2>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-              Stochastic simulation modeling simultaneous random deviations across demand, pricing, nurse retention, and launch delays using a fixed deterministic seed.
+              Simulation modeling simultaneous random shifts across patient demand, pricing, nurse retention, and launch delays using a fixed reproducible seed.
             </p>
           </div>
 
-          {/* Uncertainty Level Selector */}
+          {/* Uncertainty Level Selector (flex-wrap for 360px viewport per Prompt 8 Item 21) */}
           <div className="space-y-1 self-start lg:self-auto">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
               How uncertain are the assumptions?
             </span>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
               {UNCERTAINTY_LEVELS.map((level) => {
                 const isSelected = level.id === uncertaintyId;
                 return (
                   <button
                     key={level.id}
-                    onClick={() => setUncertaintyId(level.id)}
-                    className={`px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-all min-h-[40px] ${
+                    onClick={() => onChangeUncertainty(level.id)}
+                    className={`px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-all min-h-[40px] cursor-pointer ${
                       isSelected
                         ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'

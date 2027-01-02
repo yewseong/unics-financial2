@@ -38,15 +38,16 @@ export function runRiskSimulation(
 
   for (let i = 0; i < simCount; i++) {
     const feeScaleFactor = sampleTriangular(rng, 0.12, 0.12, uncertaintyMultiplier);
-    const startPatientsFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
+    const freePatientsFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
     const maxPatientsFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
-    const growthPctFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
-    const visitsPerPatientFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
-    const ftJoiningFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
-    const ptJoiningFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
-    const ftVisitsFactor = sampleTriangular(rng, 0.30, 0.20, uncertaintyMultiplier);
+    const partnersJoiningFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
+    const freeGrowthPctFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
     const ptVisitsFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
-    const marketingFactor = sampleTriangular(rng, 0.20, 0.50, uncertaintyMultiplier);
+    const visitsPerPatientFactor = sampleTriangular(rng, 0.35, 0.35, uncertaintyMultiplier);
+    const patientCostFactor = sampleTriangular(rng, 0.25, 0.60, uncertaintyMultiplier);
+    const nurseCostFactor = sampleTriangular(rng, 0.20, 0.60, uncertaintyMultiplier);
+    const nursesPerPartnerFactor = sampleTriangular(rng, 0.50, 0.40, uncertaintyMultiplier);
+    const ftVisitsFactor = sampleTriangular(rng, 0.30, 0.20, uncertaintyMultiplier);
     const hirePayFactor = sampleTriangular(rng, 0.10, 0.30, uncertaintyMultiplier);
     const buildFactor = sampleTriangular(rng, 0.10, 0.50, uncertaintyMultiplier);
     const otherRunningFactor = sampleTriangular(rng, 0.10, 0.50, uncertaintyMultiplier);
@@ -57,15 +58,16 @@ export function runRiskSimulation(
     const perturbed: Inputs = {
       ...base,
       feeScale: base.feeScale * feeScaleFactor,
-      startPatients: Math.max(1, base.startPatients * startPatientsFactor),
+      freePatients: Math.max(0, base.freePatients * freePatientsFactor),
       maxPatients: Math.max(10, base.maxPatients * maxPatientsFactor),
-      growthPct: Math.max(0, base.growthPct * growthPctFactor),
-      visitsPerPatient: Math.max(1, base.visitsPerPatient * visitsPerPatientFactor),
-      ftJoining: Math.max(0, base.ftJoining * ftJoiningFactor),
-      ptJoining: Math.max(0, base.ptJoining * ptJoiningFactor),
-      ftVisits: Math.max(1, base.ftVisits * ftVisitsFactor),
+      partnersJoining: Math.max(0, base.partnersJoining * partnersJoiningFactor),
+      freeGrowthPct: Math.max(0, base.freeGrowthPct * freeGrowthPctFactor),
       ptVisits: Math.max(1, base.ptVisits * ptVisitsFactor),
-      marketingPerPatient: Math.max(0, base.marketingPerPatient * marketingFactor),
+      visitsPerPatient: Math.max(1, base.visitsPerPatient * visitsPerPatientFactor),
+      patientCost: Math.max(5, base.patientCost * patientCostFactor),
+      nurseCost: Math.max(5, base.nurseCost * nurseCostFactor),
+      nursesPerPartner: Math.max(0, base.nursesPerPartner * nursesPerPartnerFactor),
+      ftVisits: Math.max(1, base.ftVisits * ftVisitsFactor),
       hirePay: Math.max(0, base.hirePay * hirePayFactor),
       build: Math.max(0, base.build * buildFactor),
       otherRunning: Math.max(0, base.otherRunning * otherRunningFactor),

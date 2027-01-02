@@ -36,7 +36,7 @@ export const StickyBar: React.FC<StickyBarProps> = ({
 
   const isFunded = result.fundingNeeded <= fundingCommitted;
   const y3Breakeven = result.breakEvenVisits[2];
-  const keptPerVisit = result.unit.contribution - result.payrollPerVisit;
+  const keptPerVisit = result.keptPerVisit;
 
   return (
     <div className="sticky top-16 z-30 w-full bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#F9F7F7] border-b border-[#3F72AF]/30 dark:border-slate-800 shadow-sm backdrop-blur-md transition-all py-2.5 px-4 sm:px-6 lg:px-8">
@@ -51,6 +51,17 @@ export const StickyBar: React.FC<StickyBarProps> = ({
           </span>
           <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#112D4E]/10 dark:bg-slate-800 text-[#112D4E] dark:text-[#F9F7F7] border border-[#112D4E]/20 dark:border-slate-700">
             {estimateCount}/{totalCount} estimates
+          </span>
+        </div>
+
+        {/* Mobile metrics: funding needed & 5-year cash */}
+        <div className="flex sm:hidden items-center gap-2 font-mono text-[12px] tabular-nums">
+          <span className={isFunded ? 'text-[#112D4E] dark:text-[#DBE2EF]' : 'text-[#B3341F] dark:text-[#FF8B78] font-bold'}>
+            Need: {formatRM(result.fundingNeeded, { compact: true })}
+          </span>
+          <span>·</span>
+          <span className={result.fiveYearCash >= 0 ? 'text-[#112D4E] dark:text-[#DBE2EF]' : 'text-[#B3341F] dark:text-[#FF8B78] font-bold'}>
+            Cash: {formatRM(result.fiveYearCash, { compact: true })}
           </span>
         </div>
 

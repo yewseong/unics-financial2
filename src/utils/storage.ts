@@ -1,15 +1,18 @@
 import { Inputs } from '../engine.ts';
 import { SavedScenario, AssumptionsMetadataMap, ActualMonthData } from '../types.ts';
-import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA } from '../constants/presets.ts';
+import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA, INPUT_CATEGORIES } from '../constants/presets.ts';
 
-const STORAGE_KEY_INPUTS = 'unicsmed_sim_inputs_v2';
-const STORAGE_KEY_OLD_INPUTS = 'unicsmed_sim_inputs_v1';
-const STORAGE_KEY_SCENARIOS = 'unicsmed_sim_saved_scenarios_v2';
-const STORAGE_KEY_OLD_SCENARIOS = 'unicsmed_sim_saved_scenarios_v1';
+const STORAGE_KEY_INPUTS = 'unicsmed_sim_inputs_v3';
+const STORAGE_KEY_OLD_INPUTS_V2 = 'unicsmed_sim_inputs_v2';
+const STORAGE_KEY_OLD_INPUTS_V1 = 'unicsmed_sim_inputs_v1';
+
+const STORAGE_KEY_SCENARIOS = 'unicsmed_sim_saved_scenarios_v3';
+const STORAGE_KEY_OLD_SCENARIOS_V2 = 'unicsmed_sim_saved_scenarios_v2';
+const STORAGE_KEY_OLD_SCENARIOS_V1 = 'unicsmed_sim_saved_scenarios_v1';
+
 const STORAGE_KEY_THEME = 'unicsmed_theme_v1';
-const STORAGE_KEY_METADATA = 'unicsmed_sim_metadata_v2';
-const STORAGE_KEY_ACTUALS = 'unicsmed_sim_actuals_v2';
-const STORAGE_KEY_OLD_ACTUALS = 'unicsmed_sim_actuals_v1';
+const STORAGE_KEY_METADATA = 'unicsmed_sim_metadata_v3';
+const STORAGE_KEY_ACTUALS = 'unicsmed_sim_actuals_v3';
 
 const REMOVED_KEYS = [
   'startNurses',
@@ -20,14 +23,34 @@ const REMOVED_KEYS = [
   'team',
   'cloud',
   'overhead',
+  'marketingPerPatient',
+  'startPatients',
+  'growthPct',
+  'ftJoining',
+  'ptJoining',
 ];
 
 export const MIGRATION_NOTICE_MESSAGE =
-  'Updated to the new cost model. Please check provider, team and office figures.';
+  'Updated to the new model. Please check the marketing, recruitment, team and office figures.';
+
+// Map of min/max limits for all inputs
+export const INPUT_LIMITS: Partial<Record<keyof Inputs, { min: number; max: number }>> = {};
+INPUT_CATEGORIES.forEach((cat) => {
+  cat.fields.forEach((f) => {
+    INPUT_LIMITS[f.key] = { min: f.min, max: f.max };
+  });
+  cat.choices?.forEach((c) => {
+    if (typeof c.base === 'number') {
+      const vals = c.options.map((o) => Number(o.value));
+      INPUT_LIMITS[c.key] = { min: Math.min(...vals), max: Math.max(...vals) };
+    }
+  });
+});
 
 /**
  * Sanitizes an arbitrary object to conform to Inputs.
- * Keeps matching keys, applies base defaults for new keys, drops removed keys.
+ * Keeps matching keys, clamps numeric values to [min, max],
+ * copies old marketingPerPatient to patientCost, applies base defaults for new keys, drops removed keys.
  * Returns { inputs, wasMigrated }.
  */
 export function sanitizeInputs(raw: any): { inputs: Inputs; wasMigrated: boolean } {
@@ -45,30 +68,72 @@ export function sanitizeInputs(raw: any): { inputs: Inputs; wasMigrated: boolean
     }
   }
 
-  // Check if any required key from BASE_INPUTS is missing
   const clean: any = { ...BASE_INPUTS };
+
+  // Copy old marketingPerPatient into patientCost if patientCost was not provided
+  if ('marketingPerPatient' in raw && !('patientCost' in raw)) {
+    if (typeof raw.marketingPerPatient === 'number' && raw.marketingPerPatient > 0) {
+      clean.patientCost = raw.marketingPerPatient;
+      wasMigrated = true;
+    }
+  }
+
+  // Copy existing valid keys and clamp to valid range
   for (const k of Object.keys(BASE_INPUTS) as (keyof Inputs)[]) {
     if (k in raw && typeof raw[k] === typeof BASE_INPUTS[k]) {
-      clean[k] = raw[k];
+      let val = raw[k];
+      if (typeof val === 'number') {
+        const lim = INPUT_LIMITS[k];
+        if (lim) {
+          const clamped = Math.max(lim.min, Math.min(lim.max, val));
+          if (clamped !== val) {
+            wasMigrated = true;
+            val = clamped;
+          }
+        }
+      }
+      clean[k] = val;
     } else if (!(k in raw)) {
       wasMigrated = true;
     }
   }
 
+  // Hidden feeScale must always be 1
+  clean.feeScale = 1;
+
   return { inputs: clean as Inputs, wasMigrated };
+}
+
+function getStorage(): Storage | null {
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    return window.localStorage;
+  }
+  return null;
 }
 
 export function loadStoredInputs(): { inputs: Inputs; wasMigrated: boolean } {
   try {
-    const rawV2 = localStorage.getItem(STORAGE_KEY_INPUTS);
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2);
+    const storage = getStorage();
+    if (!storage) return { inputs: { ...BASE_INPUTS }, wasMigrated: false };
+
+    const rawV3 = storage.getItem(STORAGE_KEY_INPUTS);
+    if (rawV3) {
+      const parsed = JSON.parse(rawV3);
       const { inputs, wasMigrated } = sanitizeInputs(parsed);
       return { inputs, wasMigrated };
     }
 
-    // Fallback: check v1 storage
-    const rawV1 = localStorage.getItem(STORAGE_KEY_OLD_INPUTS);
+    // Check v2
+    const rawV2 = storage.getItem(STORAGE_KEY_OLD_INPUTS_V2);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2);
+      const { inputs } = sanitizeInputs(parsed);
+      saveStoredInputs(inputs);
+      return { inputs, wasMigrated: true };
+    }
+
+    // Check v1
+    const rawV1 = storage.getItem(STORAGE_KEY_OLD_INPUTS_V1);
     if (rawV1) {
       const parsed = JSON.parse(rawV1);
       const { inputs } = sanitizeInputs(parsed);
@@ -85,7 +150,7 @@ export function loadStoredInputs(): { inputs: Inputs; wasMigrated: boolean } {
 
 export function saveStoredInputs(inputs: Inputs): void {
   try {
-    localStorage.setItem(STORAGE_KEY_INPUTS, JSON.stringify(inputs));
+    getStorage()?.setItem(STORAGE_KEY_INPUTS, JSON.stringify(inputs));
   } catch (e) {
     console.error('Failed to save inputs to storage:', e);
   }
@@ -93,10 +158,13 @@ export function saveStoredInputs(inputs: Inputs): void {
 
 export function loadStoredScenarios(): { scenarios: SavedScenario[]; wasAnyMigrated: boolean } {
   try {
+    const storage = getStorage();
+    if (!storage) return { scenarios: [], wasAnyMigrated: false };
+
     let wasAnyMigrated = false;
-    let raw = localStorage.getItem(STORAGE_KEY_SCENARIOS);
+    let raw = storage.getItem(STORAGE_KEY_SCENARIOS);
     if (!raw) {
-      raw = localStorage.getItem(STORAGE_KEY_OLD_SCENARIOS);
+      raw = storage.getItem(STORAGE_KEY_OLD_SCENARIOS_V2) || storage.getItem(STORAGE_KEY_OLD_SCENARIOS_V1);
       if (raw) wasAnyMigrated = true;
     }
     if (!raw) return { scenarios: [], wasAnyMigrated: false };
@@ -111,8 +179,9 @@ export function loadStoredScenarios(): { scenarios: SavedScenario[]; wasAnyMigra
         id: item.id || `scenario-${Date.now()}-${Math.random()}`,
         name: item.name || 'Untitled Scenario',
         timestamp: item.timestamp || Date.now(),
-        createdAt: item.createdAt || new Date().toISOString(),
         inputs,
+        metadata: item.metadata,
+        actuals: item.actuals,
       };
     });
 
@@ -129,7 +198,7 @@ export function loadStoredScenarios(): { scenarios: SavedScenario[]; wasAnyMigra
 
 export function saveStoredScenarios(scenarios: SavedScenario[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY_SCENARIOS, JSON.stringify(scenarios));
+    getStorage()?.setItem(STORAGE_KEY_SCENARIOS, JSON.stringify(scenarios));
   } catch (e) {
     console.error('Failed to save scenarios:', e);
   }
@@ -137,7 +206,8 @@ export function saveStoredScenarios(scenarios: SavedScenario[]): void {
 
 export function loadStoredTheme(): 'light' | 'dark' {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_THEME);
+    const storage = getStorage();
+    const raw = storage?.getItem(STORAGE_KEY_THEME);
     if (raw === 'dark' || raw === 'light') return raw;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       return 'dark';
@@ -150,18 +220,53 @@ export function loadStoredTheme(): 'light' | 'dark' {
 
 export function saveStoredTheme(theme: 'light' | 'dark'): void {
   try {
-    localStorage.setItem(STORAGE_KEY_THEME, theme);
+    getStorage()?.setItem(STORAGE_KEY_THEME, theme);
   } catch (e) {
     console.error('Failed to save theme:', e);
   }
 }
 
+const RESETTABLE_METADATA_KEYS: (keyof Inputs)[] = [
+  'basicFee',
+  'bookingFee',
+  'doctorFee',
+  'gatewayPct',
+  'gatewayFlat',
+  'messaging',
+  'employerPct',
+  'useCloudflare',
+  'usdRate',
+  'otherSoftwareUsd',
+];
+
 export function loadStoredAssumptionsMetadata(): AssumptionsMetadataMap {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_METADATA);
+    const storage = getStorage();
+    if (!storage) return DEFAULT_ASSUMPTIONS_METADATA;
+
+    const raw = storage.getItem(STORAGE_KEY_METADATA);
     if (!raw) return DEFAULT_ASSUMPTIONS_METADATA;
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_ASSUMPTIONS_METADATA, ...parsed };
+    let modified = false;
+
+    for (const key of RESETTABLE_METADATA_KEYS) {
+      if (parsed[key]) {
+        // If it was defaulted to 'Quote received' or 'Pilot result' without user customization of note
+        if (
+          (parsed[key].source === 'Quote received' || parsed[key].source === 'Pilot result') &&
+          (!parsed[key].note || parsed[key].note === DEFAULT_ASSUMPTIONS_METADATA[key]?.note)
+        ) {
+          parsed[key].source = 'Estimate';
+          modified = true;
+        }
+      }
+    }
+
+    const merged = { ...DEFAULT_ASSUMPTIONS_METADATA, ...parsed };
+    if (modified) {
+      saveStoredAssumptionsMetadata(merged);
+    }
+    return merged;
   } catch (e) {
     console.error('Failed to load assumptions metadata:', e);
     return DEFAULT_ASSUMPTIONS_METADATA;
@@ -170,49 +275,45 @@ export function loadStoredAssumptionsMetadata(): AssumptionsMetadataMap {
 
 export function saveStoredAssumptionsMetadata(metadata: AssumptionsMetadataMap): void {
   try {
-    localStorage.setItem(STORAGE_KEY_METADATA, JSON.stringify(metadata));
+    getStorage()?.setItem(STORAGE_KEY_METADATA, JSON.stringify(metadata));
   } catch (e) {
     console.error('Failed to save assumptions metadata:', e);
   }
 }
 
-// Sample default actuals for early pilot demonstration (e.g. Month 1 and Month 2)
-export const DEFAULT_SAMPLE_ACTUALS: ActualMonthData[] = [
-  { month: 1, newPatients: 14, visits: 13, ft: 0, pt: 15, doctors: 0, net: -23800 },
-  { month: 2, newPatients: 15, visits: 22, ft: 0, pt: 16, doctors: 0, net: -22400 },
-];
-
 export function loadStoredActuals(): ActualMonthData[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_ACTUALS);
-    if (raw) return JSON.parse(raw);
+    const storage = getStorage();
+    if (!storage) return [];
 
-    const oldRaw = localStorage.getItem(STORAGE_KEY_OLD_ACTUALS);
-    if (oldRaw) {
-      const oldList = JSON.parse(oldRaw);
-      if (Array.isArray(oldList)) {
-        return oldList.map((item: any) => ({
-          month: item.month,
-          newPatients: item.newPatients,
-          visits: item.visits,
-          ft: item.ft ?? 0,
-          pt: item.pt ?? item.nurses ?? 0,
-          doctors: item.doctors ?? 0,
-          net: item.net,
-        }));
+    const raw = storage.getItem(STORAGE_KEY_ACTUALS);
+    if (!raw) return [];
+
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      // Check if this was the hardcoded 2-month sample actuals (M1 net -23800, M2 net -22400)
+      if (
+        parsed.length === 2 &&
+        parsed[0].month === 1 &&
+        parsed[0].net === -23800 &&
+        parsed[1].month === 2 &&
+        parsed[1].net === -22400
+      ) {
+        saveStoredActuals([]);
+        return [];
       }
+      return parsed;
     }
-
-    return DEFAULT_SAMPLE_ACTUALS;
+    return [];
   } catch (e) {
     console.error('Failed to load actuals:', e);
-    return DEFAULT_SAMPLE_ACTUALS;
+    return [];
   }
 }
 
 export function saveStoredActuals(actuals: ActualMonthData[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY_ACTUALS, JSON.stringify(actuals));
+    getStorage()?.setItem(STORAGE_KEY_ACTUALS, JSON.stringify(actuals));
   } catch (e) {
     console.error('Failed to save actuals:', e);
   }

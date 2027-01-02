@@ -16,9 +16,9 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
   const u = result.unit;
   const messagingAndInsurance = inputs.messaging + inputs.insurance;
-  const keptPerVisit = u.contribution - result.payrollPerVisit;
+  const keptPerVisit = result.keptPerVisit;
 
-  // Base sequence
+  // Base sequence adhering to Prompt 7 Section 3
   const steps: {
     label: string;
     value: number;
@@ -35,7 +35,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
       label: 'Provider keeps',
       value: -u.providerKeeps,
       type: 'decrease',
-      desc: 'Visit fee minus UNICSMED platform commission transferred directly to the attending provider.',
+      desc: 'Visit fee minus UNICSMED platform commission transferred directly to attending nurse or doctor.',
     },
     {
       label: 'Dressings',
@@ -53,7 +53,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
       label: 'Forfeited booking fees',
       value: u.forfeitNet,
       type: 'increase',
-      desc: 'Net share (50%) of forfeited RM50 booking deposits from late cancellations and patient no-shows.',
+      desc: `Net share (50%) of forfeited booking deposits (${formatRM(inputs.bookingFee)}) from late cancellations and patient no-shows.`,
     },
     {
       label: 'Payment fees',
@@ -72,6 +72,12 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
       value: -messagingAndInsurance,
       type: 'decrease',
       desc: 'Automated SMS/WhatsApp transactional alerts, mapping APIs, and clinical malpractice protection.',
+    },
+    {
+      label: 'Partner commission',
+      value: -result.affiliatePerVisit,
+      type: 'decrease',
+      desc: 'Trailing commission paid to recruitment affiliate partners on visits completed by their referred nurses.',
     },
   ];
 
@@ -170,15 +176,15 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
         {/* Visual Waterfall Container */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-xs overflow-x-auto">
-          <div className="min-w-[800px]">
+          <div className="min-w-[850px]">
             {/* SVG Plot */}
             <div className="relative h-[320px] w-full">
-              <svg className="w-full h-full overflow-visible" viewBox={`0 0 850 ${chartHeight}`}>
+              <svg className="w-full h-full overflow-visible" viewBox={`0 0 900 ${chartHeight}`}>
                 {/* Horizontal Zero Line */}
                 <line
                   x1="0"
                   y1={zeroY}
-                  x2="850"
+                  x2="900"
                   y2={zeroY}
                   stroke="#94A3B8"
                   strokeWidth="1"
@@ -188,8 +194,8 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
                 {/* Bars & Connecting lines */}
                 {barData.map((bar, idx) => {
-                  const barWidth = Math.max(38, Math.min(54, 750 / (barData.length * 1.5)));
-                  const gap = (850 - barWidth * barData.length) / (barData.length + 1);
+                  const barWidth = Math.max(34, Math.min(50, 800 / (barData.length * 1.5)));
+                  const gap = (900 - barWidth * barData.length) / (barData.length + 1);
                   const x = gap + idx * (barWidth + gap);
                   const y = getY(bar.topVal);
                   const h = Math.max(3, getY(bar.bottomVal) - y);

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Inputs } from '../engine.ts';
 import { calculateProfitDrivers } from '../utils/drivers.ts';
 import { formatRM } from '../utils/format.ts';
@@ -9,7 +9,15 @@ interface ProfitDriversProps {
 }
 
 export const ProfitDrivers: React.FC<ProfitDriversProps> = ({ inputs }) => {
-  const drivers = useMemo(() => calculateProfitDrivers(inputs), [inputs]);
+  const [drivers, setDrivers] = useState(() => calculateProfitDrivers(inputs));
+
+  // Debounce driver calculations by 150ms per Prompt 8 Item 20
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDrivers(calculateProfitDrivers(inputs));
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [inputs]);
 
   // Max delta for relative bar scaling
   const maxDelta = Math.max(1, ...drivers.map((d) => Math.abs(d.deltaCash)));
@@ -74,20 +82,22 @@ export const ProfitDrivers: React.FC<ProfitDriversProps> = ({ inputs }) => {
                 {/* Horizontal Bar Visual */}
                 <div className="flex-1 flex items-center gap-3">
                   <div className="flex-1 bg-slate-100 dark:bg-slate-800/80 h-7 rounded-md overflow-hidden relative p-1 flex items-center">
-                    <div
-                      className={`h-full rounded-sm transition-all duration-300 ${
-                        item.isTopThree
-                          ? 'bg-[#112D4E] dark:bg-[#7FA8D9]'
-                          : 'bg-[#3F72AF]/75 dark:bg-slate-600'
-                      }`}
-                      style={{ width: `${barWidthPct}%` }}
-                    />
+                    {item.deltaCash > 0 && (
+                      <div
+                        className={`h-full rounded-sm transition-all duration-300 ${
+                          item.isTopThree
+                            ? 'bg-[#112D4E] dark:bg-[#7FA8D9]'
+                            : 'bg-[#3F72AF]/75 dark:bg-slate-600'
+                        }`}
+                        style={{ width: `${barWidthPct}%` }}
+                      />
+                    )}
                   </div>
 
                   {/* 10% Cash Impact Figure */}
                   <div className="w-24 text-right shrink-0">
-                    <span className={`text-xs font-mono font-bold tabular-nums ${item.isTopThree ? 'text-[#112D4E] dark:text-[#7FA8D9]' : 'text-slate-700 dark:text-slate-300'}`}>
-                      +{formatRM(item.deltaCash, { compact: true })}
+                    <span className={`text-[13px] font-mono font-bold tabular-nums ${item.isTopThree ? 'text-[#112D4E] dark:text-[#7FA8D9]' : 'text-slate-700 dark:text-slate-300'}`}>
+                      {item.deltaCash >= 0 ? `+${formatRM(item.deltaCash, { compact: true })}` : formatRM(item.deltaCash, { compact: true })}
                     </span>
                   </div>
                 </div>

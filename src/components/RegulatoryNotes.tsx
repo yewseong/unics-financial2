@@ -1,42 +1,49 @@
 import React from 'react';
-import { Scale, Building2, Stethoscope, Package, Clock, UserCheck, ShieldAlert, Globe } from 'lucide-react';
+import { Scale, Building2, Stethoscope, Package, Clock, UserCheck, ShieldAlert, Globe, Briefcase } from 'lucide-react';
 
 export const RegulatoryNotes: React.FC = () => {
   const issues = [
     {
-      title: 'Act 586 Platform Licensing',
+      title: 'Private Employment Agency Licence for Nurse Commission',
+      icon: <Briefcase className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
+      tag: 'Act 246 Compliance',
+      content:
+        'A lawyer must confirm whether paying commissions to affiliate partners for recruiting nurses requires a Private Employment Agency Licence under the Private Employment Agencies Act 1981 (Act 246) or Ministry of Human Resources regulations.',
+    },
+    {
+      title: 'Founder Operational Coverage Until First Hire',
+      icon: <UserCheck className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
+      tag: 'Operational Governance',
+      content:
+        'Founders handle all bookings, customer inquiries, emergency triage, and clinical escalations personally until the first operational hire joins (modelled from Month 25 / Year 3). Founder 24/7 rota availability must be planned.',
+    },
+    {
+      title: 'Day Job Employer Permission for Doctors & Nurses',
+      icon: <ShieldAlert className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
+      tag: 'Employment & Medical Council',
+      content:
+        'Doctors and nurses with a primary day job (government hospital, university medical centre, or private healthcare facility) may require written permission from their employer before providing home wound care visits after work hours.',
+    },
+    {
+      title: 'Data Protection Law for Health Records & Photos Abroad',
+      icon: <Globe className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
+      tag: 'PDPA & Health Data Privacy',
+      content:
+        'A lawyer must confirm what Malaysian data protection law (Personal Data Protection Act 2010) and medical confidentiality regulations require when patient health records, wound assessment notes, and photos are stored abroad in overseas cloud services (such as Render or Cloudflare).',
+    },
+    {
+      title: 'Act 586 Platform & Facility Licensing',
       icon: <Building2 className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
       tag: 'Ministry of Health Malaysia',
       content:
-        'Whether UNICSMED requires a Private Healthcare Facilities and Services Act 1998 (Act 586) operating licence. If the Ministry of Health views an on-demand clinical dispatch platform as providing home nursing healthcare services directly rather than acting as a technology aggregator, formal licensing, medical directorship, and facility audits will apply.',
+        'Whether UNICSMED requires a Private Healthcare Facilities and Services Act 1998 (Act 586) licence. If the MOH treats an on-demand clinical dispatch platform as providing home nursing healthcare services directly rather than as a technology intermediary, formal licensing, clinical governance, and facility audits will apply.',
     },
     {
       title: 'Freelance Nurse Annual Practising Certificates (APC)',
       icon: <Stethoscope className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
       tag: 'Malaysian Nursing Board',
       content:
-        'Whether freelance nurses can hold an active Annual Practising Certificate (APC) as independent gig contractors, or whether UNICSMED must employ them on formal payroll. The Malaysian Nursing Board may require nurses to be under direct institutional clinical supervision or covered by employer vicarious liability.',
-    },
-    {
-      title: 'Founder Operational Burden (Years 1 & 2)',
-      icon: <UserCheck className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
-      tag: 'Operational Governance',
-      content:
-        'Founders handle bookings, customer care, nurse dispatch, and clinical escalation emergencies in years 1 and 2 until the first operational hire joins (modelled at month 25). Founder burnout and rota availability must be planned and monitored.',
-    },
-    {
-      title: 'Dual Practice & Employer Permission',
-      icon: <ShieldAlert className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
-      tag: 'Employment & Medical Council',
-      content:
-        'Providers who also work in government hospitals, university medical centres, or private clinics need written permission from their primary employer where required by employment contracts, statutory civil service circulars, or Malaysian Medical Council (MMC) regulations.',
-    },
-    {
-      title: 'Cross-Border Cloud Health Records Data Protection',
-      icon: <Globe className="w-5 h-5 text-[#112D4E] dark:text-[#DBE2EF]" />,
-      tag: 'Personal Data Protection Act (PDPA)',
-      content:
-        'Patient health records and wound photos stored in international cloud services (such as Render or Cloudflare) must comply with Malaysian health data protection rules, including mandatory explicit patient consent for overseas data transmission and processing if cloud server regions reside outside Malaysia.',
+        'Whether freelance nurses can hold an active Annual Practising Certificate (APC) as independent gig contractors, or whether UNICSMED must employ them on formal payroll. The Malaysian Nursing Board may require nurses to be under direct institutional clinical supervision.',
     },
     {
       title: 'Medical Device Authority (MDA) Distribution Licence',
@@ -69,7 +76,7 @@ export const RegulatoryNotes: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {issues.map((item) => (
             <div
               key={item.title}
@@ -85,7 +92,7 @@ export const RegulatoryNotes: React.FC = () => {
                   </span>
                 </div>
 
-                <h3 className="font-heading font-bold text-slate-900 dark:text-slate-100 text-base">
+                <h3 className="font-heading font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug">
                   {item.title}
                 </h3>
 

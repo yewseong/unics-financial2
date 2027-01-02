@@ -15,7 +15,9 @@ type PeriodSummary = {
   billings: number;
   income: number;
   visitCosts: number;
-  marketing: number;
+  patientMarketing: number;
+  nurseMarketing: number;
+  affiliate: number;
   ftPayroll: number;
   team: number;
   office: number;
@@ -42,7 +44,9 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
       billings: list.reduce((acc, m) => acc + m.billings, 0),
       income: list.reduce((acc, m) => acc + m.income, 0),
       visitCosts: list.reduce((acc, m) => acc + m.visitCosts, 0),
-      marketing: list.reduce((acc, m) => acc + m.marketing, 0),
+      patientMarketing: list.reduce((acc, m) => acc + m.patientMarketing, 0),
+      nurseMarketing: list.reduce((acc, m) => acc + m.nurseMarketing, 0),
+      affiliate: list.reduce((acc, m) => acc + m.affiliate, 0),
       ftPayroll: list.reduce((acc, m) => acc + m.ftPayroll, 0),
       team: list.reduce((acc, m) => acc + m.team, 0),
       office: list.reduce((acc, m) => acc + m.office, 0),
@@ -75,7 +79,9 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
     billings: periods.reduce((acc, p) => acc + p.billings, 0),
     income: periods.reduce((acc, p) => acc + p.income, 0),
     visitCosts: periods.reduce((acc, p) => acc + p.visitCosts, 0),
-    marketing: periods.reduce((acc, p) => acc + p.marketing, 0),
+    patientMarketing: periods.reduce((acc, p) => acc + p.patientMarketing, 0),
+    nurseMarketing: periods.reduce((acc, p) => acc + p.nurseMarketing, 0),
+    affiliate: periods.reduce((acc, p) => acc + p.affiliate, 0),
     ftPayroll: periods.reduce((acc, p) => acc + p.ftPayroll, 0),
     team: periods.reduce((acc, p) => acc + p.team, 0),
     office: periods.reduce((acc, p) => acc + p.office, 0),
@@ -85,7 +91,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
     net: periods.reduce((acc, p) => acc + p.net, 0),
   };
 
-  const baseRows = [
+  const rows = [
     {
       label: 'Paid by patients',
       desc: 'Gross billings collected from patients across all visit tiers',
@@ -106,33 +112,44 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
       isTotal: false,
     },
     {
-      label: 'Marketing and nurse onboarding',
-      desc: 'Patient acquisition campaigns and provider verification ID checks',
-      getValue: (p: PeriodSummary) => p.marketing,
+      label: 'Patient marketing',
+      desc: 'Monthly ad spend acquiring new paying patients up to operating ceiling',
+      getValue: (p: PeriodSummary) => p.patientMarketing,
+      isTotal: false,
+    },
+    {
+      label: 'Nurse recruitment and onboarding',
+      desc: 'Direct nurse and doctor job ad acquisition and clinical credential verification',
+      getValue: (p: PeriodSummary) => p.nurseMarketing,
+      isTotal: false,
+    },
+    {
+      label: 'Partner commission',
+      desc: 'Performance tiered commissions paid to recruitment affiliate partners',
+      getValue: (p: PeriodSummary) => p.affiliate,
       isTotal: false,
     },
   ];
 
   if (inputs.ftSalaried) {
-    baseRows.push({
+    rows.push({
       label: 'Full-time provider salaries',
-      desc: 'Fixed salaries and employer on-costs (EPF, SOCSO, EIS) for full-time providers',
+      desc: 'Fixed salaries and employer on-costs (EPF, SOCSO, EIS) for full-time employed providers',
       getValue: (p: PeriodSummary) => p.ftPayroll,
       isTotal: false,
     });
   }
 
-  const allRows = [
-    ...baseRows,
+  rows.push(
     {
       label: 'Core team and extra staff',
-      desc: 'Core management team plus operational hires triggered at visit thresholds',
+      desc: 'Core management team bootstrap pay plus operational hires triggered at visit thresholds',
       getValue: (p: PeriodSummary) => p.team,
       isTotal: false,
     },
     {
       label: 'Office',
-      desc: 'Physical office rent and running costs starting from physical expansion month',
+      desc: 'Physical office rent and utilities starting from month 25',
       getValue: (p: PeriodSummary) => p.office,
       isTotal: false,
     },
@@ -143,13 +160,13 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
       isTotal: false,
     },
     {
-      label: 'Insurance, accounting and yearly pentest',
-      desc: 'Corporate insurance, bookkeeping, tax audit, and recurring annual penetration testing',
+      label: 'Insurance, accounting and security test (other)',
+      desc: 'Corporate insurance, bookkeeping, tax audit, and annual penetration testing',
       getValue: (p: PeriodSummary) => p.other,
       isTotal: false,
     },
     {
-      label: 'One-off launch and office costs',
+      label: 'One-off costs',
       desc: 'Initial platform build, legal agreements, pre-launch security tests & office setup fitout',
       getValue: (p: PeriodSummary) => p.oneOff,
       isTotal: false,
@@ -159,8 +176,8 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
       desc: 'Net operational profit or deficit before corporate taxation',
       getValue: (p: PeriodSummary) => p.net,
       isTotal: true,
-    },
-  ];
+    }
+  );
 
   return (
     <section id="pnl" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-slate-200 dark:border-slate-800">
@@ -183,7 +200,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
-                  <th scope="col" className="py-3 px-4 min-w-[220px]">Financial Metric</th>
+                  <th scope="col" className="py-3 px-4 min-w-[240px]">Financial Metric</th>
                   {periods.map((p) => (
                     <th key={p.name} scope="col" className="py-3 px-4 text-right whitespace-nowrap">
                       <div>{p.name}</div>
@@ -197,7 +214,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-xs sm:text-sm">
-                {allRows.map((row) => {
+                {rows.map((row) => {
                   return (
                     <tr
                       key={row.label}

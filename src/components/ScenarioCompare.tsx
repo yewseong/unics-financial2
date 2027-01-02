@@ -3,6 +3,7 @@ import { Inputs, simulate } from '../engine.ts';
 import { SavedScenario, ScenarioPreset } from '../types.ts';
 import { PRESET_SCENARIOS } from '../constants/presets.ts';
 import { formatRM, formatNumber } from '../utils/format.ts';
+import { checkViabilityTests } from '../utils/viability.ts';
 import { GitCompare, BookmarkPlus, Trash2, ArrowUpRight } from 'lucide-react';
 
 interface ScenarioCompareProps {
@@ -10,7 +11,7 @@ interface ScenarioCompareProps {
   savedScenarios: SavedScenario[];
   onSaveScenario: (name: string) => void;
   onDeleteScenario: (id: string) => void;
-  onLoadScenario: (inputs: Inputs) => void;
+  onLoadScenario: (scenario: SavedScenario) => void;
 }
 
 export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
@@ -21,6 +22,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
   onLoadScenario,
 }) => {
   const [newScenarioName, setNewScenarioName] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,6 +42,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
       isCustom: false,
       inputs: currentInputs,
       sim: currentSim,
+      scenario: { id: 'current', name: 'Current Active Plan', timestamp: Date.now(), inputs: currentInputs },
     },
     ...PRESET_SCENARIOS.map((p) => ({
       id: p.id,
@@ -49,6 +52,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
       isCustom: false,
       inputs: p.inputs,
       sim: simulate(p.inputs),
+      scenario: { id: p.id, name: p.name, timestamp: Date.now(), inputs: p.inputs },
     })),
     ...savedScenarios.map((s) => ({
       id: s.id,
@@ -58,6 +62,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
       isCustom: true,
       inputs: s.inputs,
       sim: simulate(s.inputs),
+      scenario: s,
     })),
   ];
 
@@ -78,19 +83,19 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
             </p>
           </div>
 
-          {/* Save Current Scenario Box */}
-          <form onSubmit={handleSave} className="flex items-center gap-2 self-start lg:self-auto">
+          {/* Save Current Scenario Box - wraps cleanly on narrow screens */}
+          <form onSubmit={handleSave} className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input
               type="text"
               placeholder="e.g. Higher doctor volume"
               value={newScenarioName}
               onChange={(e) => setNewScenarioName(e.target.value)}
-              className="px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-[#3F72AF] outline-none min-h-[44px] min-w-[220px]"
+              className="px-3 py-2 text-[13px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-[#3F72AF] outline-none min-h-[44px] flex-1 sm:flex-none sm:min-w-[220px]"
             />
             <button
               type="submit"
               disabled={!newScenarioName.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap min-h-[44px]"
+              className="flex items-center justify-center gap-1.5 px-4 py-2 text-[13px] font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap min-h-[44px] w-full sm:w-auto"
             >
               <BookmarkPlus className="w-4 h-4" />
               <span>Save Scenario</span>
@@ -124,21 +129,44 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                       <div className="flex items-center justify-end gap-2 mt-1">
                         {!sc.isCurrent && (
                           <button
-                            onClick={() => onLoadScenario(sc.inputs)}
-                            className="text-[11px] text-[#3F72AF] dark:text-[#7FA8D9] hover:underline font-normal flex items-center gap-0.5"
+                            onClick={() => onLoadScenario(sc.scenario)}
+                            className="text-[13px] text-[#3F72AF] dark:text-[#7FA8D9] hover:underline font-normal flex items-center gap-0.5 min-h-[36px] px-1"
                           >
                             <span>Load</span>
-                            <ArrowUpRight className="w-3 h-3" />
+                            <ArrowUpRight className="w-3.5 h-3.5" />
                           </button>
                         )}
                         {sc.isCustom && (
-                          <button
-                            onClick={() => onDeleteScenario(sc.id)}
-                            className="text-[11px] text-rose-500 hover:text-rose-700 p-0.5"
-                            title="Delete saved scenario"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          confirmDeleteId === sc.id ? (
+                            <div className="flex items-center gap-1 bg-rose-50 dark:bg-rose-950/80 p-1 rounded border border-rose-300 dark:border-rose-800">
+                              <span className="text-[11px] text-rose-700 dark:text-rose-300">Delete?</span>
+                              <button
+                                onClick={() => {
+                                  onDeleteScenario(sc.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-2 py-0.5 rounded min-h-[28px]"
+                                aria-label={`Confirm delete scenario ${sc.name}`}
+                              >
+                                Yes
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="text-[11px] text-slate-600 dark:text-slate-400 px-1 min-h-[28px]"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteId(sc.id)}
+                              className="text-rose-500 hover:text-rose-700 p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded"
+                              aria-label={`Delete scenario ${sc.name}`}
+                              title={`Delete scenario ${sc.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )
                         )}
                       </div>
                     </th>
@@ -152,28 +180,12 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                     Viability verdict
                   </td>
                   {scenarioColumns.map((sc) => {
-                    const isNpvPositive = sc.sim.npv >= 0;
-                    const kept = sc.sim.unit.contribution - sc.sim.payrollPerVisit;
-                    const m12 = sc.sim.months.find((m) => m.m === 12);
-                    const m12Earnings = m12 ? m12.ftEarnings : 0;
+                    const { verdict } = checkViabilityTests(sc.inputs, sc.sim);
 
-                    const allPass =
-                      kept > 0 &&
-                      (sc.sim.patientValue >= 3 * sc.inputs.marketingPerPatient || sc.inputs.marketingPerPatient === 0) &&
-                      sc.sim.breakEvenMonth !== null && sc.sim.breakEvenMonth <= 36 &&
-                      sc.sim.fundingNeeded <= sc.inputs.funding &&
-                      sc.sim.npv >= 0 &&
-                      sc.sim.kinds.nurse.providerKeeps >= sc.inputs.minNursePay &&
-                      (sc.inputs.doctorSharePct <= 0 || sc.sim.kinds.doctor.providerKeeps >= sc.inputs.minDoctorPay) &&
-                      (sc.inputs.ftSalaried || m12Earnings >= sc.inputs.ftIncome);
-
-                    let verdict = 'Not viable as set';
                     let badgeClass = 'text-[#B3341F] dark:text-[#FF8B78]';
-                    if (isNpvPositive && allPass) {
-                      verdict = 'Viable';
+                    if (verdict === 'Viable') {
                       badgeClass = sc.isCurrent ? 'text-[#112D4E] dark:text-[#DBE2EF] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold';
-                    } else if (isNpvPositive) {
-                      verdict = 'Viable with fixes';
+                    } else if (verdict === 'Viable with fixes') {
                       badgeClass = 'text-amber-600 dark:text-amber-400 font-semibold';
                     }
 
@@ -192,7 +204,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                   </td>
                   {scenarioColumns.map((sc) => (
                     <td key={sc.id} className={`py-3 px-4 text-right font-semibold text-slate-900 dark:text-slate-100 ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
-                      {formatRM(sc.sim.unit.contribution - sc.sim.payrollPerVisit)}
+                      {formatRM(sc.sim.keptPerVisit)}
                     </td>
                   ))}
                 </tr>

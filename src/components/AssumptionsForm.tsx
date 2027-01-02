@@ -1,14 +1,78 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Inputs, simulate, hostingUsd } from '../engine.ts';
 import { INPUT_CATEGORIES } from '../constants/presets.ts';
 import { AssumptionsMetadataMap, AssumptionSource } from '../types.ts';
+import { INPUT_LIMITS } from '../utils/storage.ts';
 import { formatRM } from '../utils/format.ts';
 import { RotateCcw, Undo2, HelpCircle, Tag, Server, Check } from 'lucide-react';
+
+interface NumberBoxProps {
+  id: string;
+  field: { min: number; max: number; step: number; unit?: string };
+  value: number;
+  onCommit: (val: number) => void;
+}
+
+const NumberBox: React.FC<NumberBoxProps> = ({ id, field, value, onCommit }) => {
+  const [localStr, setLocalStr] = useState<string>(String(value));
+  const [isFocused, setIsFocused] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setLocalStr(String(value));
+    }
+  }, [value, isFocused]);
+
+  const commitValue = () => {
+    const trimmed = localStr.trim();
+    if (trimmed === '' || isNaN(Number(trimmed))) {
+      setLocalStr(String(value));
+      return;
+    }
+    const parsed = parseFloat(trimmed);
+    const clamped = Math.max(field.min, Math.min(field.max, parsed));
+    setLocalStr(String(clamped));
+    if (clamped !== value) {
+      onCommit(clamped);
+    }
+  };
+
+  return (
+    <input
+      id={id}
+      type="number"
+      min={field.min}
+      max={field.max}
+      step={field.step}
+      value={localStr}
+      onFocus={() => setIsFocused(true)}
+      onChange={(e) => setLocalStr(e.target.value)}
+      onBlur={() => {
+        setIsFocused(false);
+        commitValue();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commitValue();
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setLocalStr(String(value));
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      className={`block w-full py-2.5 px-3 text-[13px] font-mono font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-[#3F72AF] dark:focus:ring-[#7FA8D9] focus:border-transparent outline-none transition-all min-h-[44px] ${
+        field.unit === 'RM' ? 'rounded-r-lg' : field.unit === '%' ? 'rounded-l-lg' : 'rounded-lg'
+      }`}
+    />
+  );
+};
 
 interface AssumptionsFormProps {
   inputs: Inputs;
   metadata: AssumptionsMetadataMap;
-  onChangeInput: (key: keyof Inputs, value: number | boolean) => void;
+  onChangeInput: (key: keyof Inputs, value: number | boolean, recordHistory?: boolean) => void;
+  onChangeMultipleInputs?: (updates: Partial<Inputs>, recordHistory?: boolean) => void;
+  onSnapshotHistory?: () => void;
   onUpdateMetadata: (key: keyof Inputs, meta: { source: AssumptionSource; note: string }) => void;
   onResetToBase: () => void;
   onUndo: () => void;
@@ -25,6 +89,8 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
   inputs,
   metadata,
   onChangeInput,
+  onChangeMultipleInputs,
+  onSnapshotHistory,
   onUpdateMetadata,
   onResetToBase,
   onUndo,
@@ -85,27 +151,42 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
     ];
   }, [inputs]);
 
-  const handleFieldChange = (key: keyof Inputs, rawValue: number) => {
+  const handleFieldChange = (key: keyof Inputs, rawValue: number, recordHistory = true) => {
+    const lim = INPUT_LIMITS[key] || { min: 0, max: 1000000 };
+    const clamped = Math.max(lim.min, Math.min(lim.max, rawValue));
+
     // Basic & Advanced mutual balancing rule:
     if (key === 'basicSharePct') {
-      const clampedBasic = Math.max(0, Math.min(100, rawValue));
-      onChangeInput('basicSharePct', clampedBasic);
-      if (clampedBasic + inputs.advancedSharePct > 100) {
-        onChangeInput('advancedSharePct', 100 - clampedBasic);
+      const updates: Partial<Inputs> = { basicSharePct: clamped };
+      if (clamped + inputs.advancedSharePct > 100) {
+        updates.advancedSharePct = 100 - clamped;
+      }
+      if (onChangeMultipleInputs) {
+        onChangeMultipleInputs(updates, recordHistory);
+      } else {
+        onChangeInput('basicSharePct', clamped, recordHistory);
       }
       return;
     }
 
     if (key === 'advancedSharePct') {
-      const clampedAdvanced = Math.max(0, Math.min(100, rawValue));
-      onChangeInput('advancedSharePct', clampedAdvanced);
-      if (inputs.basicSharePct + clampedAdvanced > 100) {
-        onChangeInput('basicSharePct', 100 - clampedAdvanced);
+      const updates: Partial<Inputs> = { advancedSharePct: clamped };
+      if (inputs.basicSharePct + clamped > 100) {
+        updates.basicSharePct = 100 - clamped;
+      }
+      if (onChangeMultipleInputs) {
+        onChangeMultipleInputs(updates, recordHistory);
+      } else {
+        onChangeInput('advancedSharePct', clamped, recordHistory);
       }
       return;
     }
 
-    onChangeInput(key, rawValue);
+    if (onChangeMultipleInputs) {
+      onChangeMultipleInputs({ [key]: clamped }, recordHistory);
+    } else {
+      onChangeInput(key, clamped, recordHistory);
+    }
   };
 
   const handleSetSource = (key: keyof Inputs, source: AssumptionSource) => {
@@ -128,7 +209,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
               Set the Assumptions & Evidentiary Source
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Adjust parameters across all 12 operational groups. Mark each input as an Estimate, Quote received, or Pilot result with reference notes.
+              Adjust parameters across all 15 operational groups. Mark each input as an Estimate, Quote received, or Pilot result with reference notes.
             </p>
           </div>
 
@@ -156,7 +237,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
           </div>
         </div>
 
-        {/* Category Filter Pills */}
+        {/* Category Filter Tabs */}
         <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/60 rounded-xl overflow-x-auto">
           <button
             onClick={() => setActiveCategory('all')}
@@ -166,7 +247,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            All 12 Groups
+            All 15 Groups
           </button>
           {INPUT_CATEGORIES.map((cat) => (
             <button
@@ -183,7 +264,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
           ))}
         </div>
 
-        {/* 12 Input Groups */}
+        {/* 15 Input Groups */}
         <div className="space-y-8">
           {INPUT_CATEGORIES.map((category) => {
             if (activeCategory !== 'all' && activeCategory !== category.id) return null;
@@ -243,44 +324,34 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                         {/* Number Box with Unit Adornment */}
                         <div className="relative flex rounded-lg shadow-2xs">
                           {field.unit === 'RM' && (
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[13px] font-semibold">
                               RM
                             </span>
                           )}
-                          <input
+                          <NumberBox
                             id={`input-${field.key}`}
-                            type="number"
-                            min={field.min}
-                            max={field.max}
-                            step={field.step}
+                            field={field}
                             value={curValue}
-                            onChange={(e) => {
-                              const v = parseFloat(e.target.value);
-                              if (!isNaN(v)) {
-                                handleFieldChange(field.key, v);
-                              }
-                            }}
-                            className={`block w-full py-2 px-3 text-sm font-mono font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-[#3F72AF] dark:focus:ring-[#7FA8D9] focus:border-transparent outline-none transition-all ${
-                              field.unit === 'RM' ? 'rounded-r-lg' : field.unit === '%' ? 'rounded-l-lg' : 'rounded-lg'
-                            }`}
+                            onCommit={(v) => handleFieldChange(field.key, v, true)}
                           />
                           {field.unit === '%' && (
-                            <span className="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">
+                            <span className="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[13px] font-semibold">
                               %
                             </span>
                           )}
                         </div>
 
                         {/* Synchronized Slider with 44px touch target */}
-                        <div className="py-0.5">
+                        <div className="py-1 min-h-[44px] flex items-center">
                           <input
                             type="range"
                             min={field.min}
                             max={field.max}
                             step={field.step}
                             value={curValue}
-                            onChange={(e) => handleFieldChange(field.key, parseFloat(e.target.value))}
-                            className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#3F72AF] dark:accent-[#7FA8D9]"
+                            onPointerDown={() => onSnapshotHistory?.()}
+                            onChange={(e) => handleFieldChange(field.key, parseFloat(e.target.value), false)}
+                            className="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#3F72AF] dark:accent-[#7FA8D9] min-h-[44px]"
                             aria-label={`Slider for ${field.label}`}
                           />
                         </div>
@@ -343,9 +414,9 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                     );
                   })}
 
-                  {/* Choice / Boolean Fields */}
+                  {/* Choice Fields */}
                   {category.choices?.map((choice) => {
-                    const curValue = Boolean(inputs[choice.key]);
+                    const curValue = inputs[choice.key];
                     const meta = metadata[choice.key] || { source: 'Estimate', note: '' };
 
                     return (
@@ -367,32 +438,26 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                           )}
                         </div>
 
-                        {/* Choice Segmented Switch */}
-                        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/80 dark:bg-slate-800 rounded-lg">
-                          <button
-                            type="button"
-                            onClick={() => onChangeInput(choice.key, false)}
-                            className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] ${
-                              !curValue
-                                ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                            }`}
-                          >
-                            {!curValue && <Check className="w-3.5 h-3.5 text-[#3F72AF] dark:text-[#7FA8D9]" />}
-                            <span>{choice.falseLabel}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onChangeInput(choice.key, true)}
-                            className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] ${
-                              curValue
-                                ? 'bg-[#112D4E] text-white shadow-xs dark:bg-[#7FA8D9] dark:text-[#0B1A2E]'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                            }`}
-                          >
-                            {curValue && <Check className="w-3.5 h-3.5" />}
-                            <span>{choice.trueLabel}</span>
-                          </button>
+                        {/* Choice Segmented Switch (2 or 3 choices) */}
+                        <div className={`grid ${choice.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1 bg-slate-200/80 dark:bg-slate-800 rounded-lg`}>
+                          {choice.options.map((opt) => {
+                            const isSelected = curValue === opt.value;
+                            return (
+                              <button
+                                key={String(opt.value)}
+                                type="button"
+                                onClick={() => onChangeInput(choice.key, opt.value as any)}
+                                className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] text-center ${
+                                  isSelected
+                                    ? 'bg-[#112D4E] text-white shadow-xs dark:bg-[#7FA8D9] dark:text-[#0B1A2E]'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                                }`}
+                              >
+                                {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                <span className="line-clamp-2">{opt.label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
 
                         {/* Source Tag */}
@@ -423,7 +488,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                   })}
                 </div>
 
-                {/* Hosting Price Comparison Card under Group 9 */}
+                {/* Hosting Price Comparison Card under Hosting group */}
                 {category.id === 'hosting' && (
                   <div className="mt-6 p-4 rounded-xl border border-[#DBE2EF] dark:border-[#3F72AF]/40 bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30 space-y-3">
                     <div className="flex items-center gap-2">

@@ -33,9 +33,10 @@ export const Header: React.FC<HeaderProps> = ({
           <a href="#tests" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Tests</a>
           <a href="#drivers" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Drivers</a>
           <a href="#assumptions" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Assumptions</a>
+          <a href="#recruitment" className="hover:text-white transition-colors whitespace-nowrap shrink-0 font-semibold text-[#DBE2EF]">Recruitment</a>
           <a href="#waterfall" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Waterfall</a>
           <a href="#risk" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Risk</a>
-          <a href="#actuals" className="hover:text-white transition-colors whitespace-nowrap shrink-0 font-semibold text-[#DBE2EF]">Actual vs Plan</a>
+          <a href="#actuals" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Actual vs Plan</a>
           <a href="#milestones" className="hover:text-white transition-colors whitespace-nowrap shrink-0">5-Yr Plan</a>
         </nav>
 
