@@ -167,7 +167,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
       <div className="space-y-6">
         <div>
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            <FileSpreadsheet className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
             <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Five-Year Financial Result (Before Tax)
             </h2>
@@ -190,7 +190,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
                       <div className="text-[10px] text-slate-400 font-normal">{p.subTitle}</div>
                     </th>
                   ))}
-                  <th scope="col" className="py-3 px-4 text-right whitespace-nowrap bg-emerald-50/50 dark:bg-emerald-950/40 text-[#00463C] dark:text-[#E6F5C8]">
+                  <th scope="col" className="py-3 px-4 text-right whitespace-nowrap bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] border-l border-[#3F72AF]/30 dark:border-[#3F72AF]/50">
                     <div>{totalSummary.name}</div>
                     <div className="text-[10px] opacity-80 font-normal">{totalSummary.subTitle}</div>
                   </th>
@@ -216,7 +216,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
                             key={p.name}
                             className={`py-3.5 px-4 text-right ${
                               row.isTotal
-                                ? isNeg ? 'text-[#FF6F59] font-bold' : 'text-emerald-600 dark:text-emerald-400 font-bold'
+                                ? isNeg ? 'text-[#B3341F] dark:text-[#FF8B78] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold'
                                 : 'text-slate-700 dark:text-slate-300'
                             }`}
                           >
@@ -231,9 +231,9 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
                         const isTotalNeg = totalVal < -0.0001;
                         return (
                           <td
-                            className={`py-3.5 px-4 text-right bg-emerald-50/30 dark:bg-emerald-950/20 font-bold ${
+                            className={`py-3.5 px-4 text-right bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30 font-bold ${
                               row.isTotal
-                                ? isTotalNeg ? 'text-[#FF6F59]' : 'text-emerald-600 dark:text-emerald-400'
+                                ? isTotalNeg ? 'text-[#B3341F] dark:text-[#FF8B78]' : 'text-[#112D4E] dark:text-[#7FA8D9]'
                                 : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >

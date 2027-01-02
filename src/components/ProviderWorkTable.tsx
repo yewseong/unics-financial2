@@ -27,7 +27,7 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <Users className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Is there enough work for each kind of provider?
               </h2>
@@ -43,8 +43,8 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
               <span>Visits are lost due to provider supply caps in some months</span>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="flex items-center gap-1.5 text-xs text-[#112D4E] dark:text-[#DBE2EF] bg-[#DBE2EF] dark:bg-[#112D4E] px-3 py-1.5 rounded-lg border border-[#3F72AF]/40 dark:border-[#3F72AF]/60">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <span>Provider capacity satisfies 100% of patient visit demand</span>
             </div>
           )}

@@ -18,7 +18,7 @@ interface AssumptionsFormProps {
 const SOURCE_OPTIONS: { id: AssumptionSource; label: string; activeClass: string }[] = [
   { id: 'Estimate', label: 'Estimate', activeClass: 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800' },
   { id: 'Quote received', label: 'Quote', activeClass: 'bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/80 dark:text-blue-200 dark:border-blue-800' },
-  { id: 'Pilot result', label: 'Pilot', activeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-800' },
+  { id: 'Pilot result', label: 'Pilot', activeClass: 'bg-[#DBE2EF] text-[#112D4E] border-[#3F72AF]/40 dark:bg-[#112D4E] dark:text-[#DBE2EF] dark:border-[#3F72AF]/60' },
 ];
 
 export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
@@ -162,7 +162,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
             onClick={() => setActiveCategory('all')}
             className={`px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
               activeCategory === 'all'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
+                ? 'bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -174,7 +174,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
               onClick={() => setActiveCategory(cat.id)}
               className={`px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
                 activeCategory === cat.id
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
+                  ? 'bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white shadow-xs font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -260,7 +260,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                                 handleFieldChange(field.key, v);
                               }
                             }}
-                            className={`block w-full py-2 px-3 text-sm font-mono font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-[#00463C] dark:focus:ring-[#E6F5C8] focus:border-transparent outline-none transition-all ${
+                            className={`block w-full py-2 px-3 text-sm font-mono font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-[#3F72AF] dark:focus:ring-[#7FA8D9] focus:border-transparent outline-none transition-all ${
                               field.unit === 'RM' ? 'rounded-r-lg' : field.unit === '%' ? 'rounded-l-lg' : 'rounded-lg'
                             }`}
                           />
@@ -280,14 +280,14 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                             step={field.step}
                             value={curValue}
                             onChange={(e) => handleFieldChange(field.key, parseFloat(e.target.value))}
-                            className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#00463C] dark:accent-[#E6F5C8]"
+                            className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#3F72AF] dark:accent-[#7FA8D9]"
                             aria-label={`Slider for ${field.label}`}
                           />
                         </div>
 
                         {/* Help Text */}
                         {isHelpOpen && (
-                          <div className="text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 p-2 rounded border border-emerald-200 dark:border-emerald-800/60 leading-tight">
+                          <div className="text-[11px] text-[#112D4E] dark:text-[#DBE2EF] bg-[#DBE2EF]/60 dark:bg-[#112D4E]/60 p-2 rounded border border-[#3F72AF]/30 dark:border-[#3F72AF]/50 leading-tight">
                             {field.helpText}
                           </div>
                         )}
@@ -327,7 +327,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                               value={meta.note}
                               placeholder="Add clinical quote / reference notes..."
                               onChange={(e) => handleSetNote(field.key, e.target.value)}
-                              className="w-full text-[11px] px-2 py-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-[#00463C]"
+                              className="w-full text-[11px] px-2 py-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-[#3F72AF]"
                             />
                           ) : (
                             <button
@@ -378,7 +378,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                             }`}
                           >
-                            {!curValue && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                            {!curValue && <Check className="w-3.5 h-3.5 text-[#3F72AF] dark:text-[#7FA8D9]" />}
                             <span>{choice.falseLabel}</span>
                           </button>
                           <button
@@ -386,7 +386,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                             onClick={() => onChangeInput(choice.key, true)}
                             className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] ${
                               curValue
-                                ? 'bg-[#00463C] text-white shadow-xs dark:bg-[#E6F5C8] dark:text-[#00463C]'
+                                ? 'bg-[#112D4E] text-white shadow-xs dark:bg-[#7FA8D9] dark:text-[#0B1A2E]'
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                             }`}
                           >
@@ -425,14 +425,14 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
 
                 {/* Hosting Price Comparison Card under Group 9 */}
                 {category.id === 'hosting' && (
-                  <div className="mt-6 p-4 rounded-xl border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 space-y-3">
+                  <div className="mt-6 p-4 rounded-xl border border-[#DBE2EF] dark:border-[#3F72AF]/40 bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30 space-y-3">
                     <div className="flex items-center gap-2">
-                      <Server className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
-                      <h4 className="font-heading font-bold text-sm text-emerald-900 dark:text-emerald-200">
+                      <Server className="w-4 h-4 text-[#3F72AF] dark:text-[#7FA8D9]" />
+                      <h4 className="font-heading font-bold text-sm text-[#112D4E] dark:text-[#F9F7F7]">
                         Published Infrastructure Cost Comparison (Render vs Cloudflare)
                       </h4>
                     </div>
-                    <p className="text-xs text-emerald-800/90 dark:text-emerald-300/80">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       Monthly hosting bills under published pricing (Render container services + managed Postgres vs Cloudflare Workers + R2 + D1/Hyperdrive), including {inputs.otherSoftwareUsd} USD other software.
                     </p>
 
@@ -440,7 +440,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                       {hostingComparison.map((hc) => (
                         <div
                           key={hc.month}
-                          className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 space-y-1.5"
+                          className="bg-white dark:bg-slate-900 border border-[#DBE2EF] dark:border-slate-800 rounded-lg p-3 space-y-1.5"
                         >
                           <div className="flex items-center justify-between text-xs border-b border-slate-100 dark:border-slate-800 pb-1 font-semibold text-slate-700 dark:text-slate-300">
                             <span>Month {hc.month}</span>
@@ -455,8 +455,8 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                             </div>
                             <div className="flex justify-between items-center">
                               <span className="text-slate-500 font-sans">Cloudflare:</span>
-                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                ${hc.cfUsd.toFixed(1)} <span className="text-emerald-500/70">({formatRM(hc.cfRm)})</span>
+                              <span className="font-semibold text-[#3F72AF] dark:text-[#7FA8D9]">
+                                ${hc.cfUsd.toFixed(1)} <span className="text-[#3F72AF]/80 dark:text-[#7FA8D9]/80">({formatRM(hc.cfRm)})</span>
                               </span>
                             </div>
                           </div>

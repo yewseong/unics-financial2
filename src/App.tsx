@@ -249,16 +249,16 @@ export default function App() {
     PRESET_SCENARIOS.find((p) => p.id === selectedPresetId)?.name || 'Custom Plan';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-[#E6F5C8] selection:text-[#00463C]">
+    <div className="min-h-screen bg-[#F9F7F7] dark:bg-[#0B1A2E] text-[#112D4E] dark:text-[#F9F7F7] antialiased selection:bg-[#DBE2EF] selection:text-[#112D4E]">
       {/* Migration Notice Banner */}
       {migrationNotice && (
-        <div className="bg-amber-500 text-slate-950 px-4 py-2.5 text-xs font-semibold flex items-center justify-between sticky top-0 z-50 shadow-md">
+        <div className="bg-[#DBE2EF] text-[#112D4E] border-b border-[#3F72AF]/40 px-4 py-2.5 text-xs font-semibold flex items-center justify-between sticky top-0 z-50 shadow-xs">
           <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
-            <AlertCircle className="w-4 h-4 shrink-0 text-slate-950" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-[#3F72AF]" />
             <span>{migrationNotice}</span>
             <button
               onClick={() => setMigrationNotice(null)}
-              className="ml-auto p-1 text-slate-950 hover:bg-amber-600/50 rounded transition-colors"
+              className="ml-auto p-1 text-[#112D4E] hover:bg-[#3F72AF]/20 rounded transition-colors"
               aria-label="Dismiss notice"
             >
               <X className="w-4 h-4" />
@@ -276,7 +276,7 @@ export default function App() {
         onDownloadExcel={handleDownloadExcel}
       />
 
-      {/* 1. First Screen: Deep Green Hero with Headline, 4 Figures & Large Chart */}
+      {/* 1. First Screen: Deep Navy Hero with Headline, 4 Figures & Large Chart */}
       <HeroSummary
         inputs={inputs}
         result={result}
@@ -352,13 +352,13 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="w-full bg-slate-900 text-slate-400 py-10 px-4 sm:px-6 lg:px-8 border-t border-slate-800 text-xs">
+      <footer className="w-full bg-[#112D4E] dark:bg-[#0B1A2E] text-[#DBE2EF]/80 py-10 px-4 sm:px-6 lg:px-8 border-t border-[#3F72AF]/30 text-xs">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="space-y-1 text-center sm:text-left">
-            <p className="font-semibold text-slate-200">
+            <p className="font-semibold text-[#F9F7F7]">
               UNICSMED Viability Simulator · Wound Care On Demand
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[#DBE2EF]/70">
               Two provider types, doctor visits, and bootstrap cost structure calculated at today’s prices before corporate taxation.
             </p>
           </div>
@@ -366,23 +366,23 @@ export default function App() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleDownloadExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors min-h-[38px]"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/20 text-xs transition-colors min-h-[38px]"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-[#E6F5C8]" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#DBE2EF]" />
               <span>Export Excel</span>
             </button>
             <button
               onClick={() => setShowReportModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors min-h-[38px]"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF] hover:bg-[#3F72AF]/85 text-white text-xs transition-colors min-h-[38px]"
             >
-              <FileText className="w-3.5 h-3.5 text-[#E6F5C8]" />
+              <FileText className="w-3.5 h-3.5 text-white" />
               <span>Director Report</span>
             </button>
             <button
               onClick={() => setShowTestModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors min-h-[38px]"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/20 text-xs transition-colors min-h-[38px]"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#DBE2EF]" />
               <span>Engine Tests</span>
             </button>
           </div>
@@ -408,11 +408,11 @@ export default function App() {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs"
         >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#112D4E] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
+                <CheckCircle2 className="w-5 h-5 text-[#3F72AF]" />
+                <h3 className="font-heading font-bold text-lg text-[#112D4E] dark:text-white">
                   Automated Engine Verification Tests
                 </h3>
               </div>
@@ -424,61 +424,61 @@ export default function App() {
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              All 7 test cases from the specification run against <code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">src/engine.ts</code>. All values match to the specified tolerance and demand/net invariants hold true.
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              All 7 test cases from the specification run against <code className="font-mono bg-slate-100 dark:bg-slate-900 px-1 py-0.5 rounded">src/engine.ts</code>. All values match to the specified tolerance and demand/net invariants hold true.
             </p>
 
             <div className="space-y-2 text-xs font-mono">
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Cautious Case: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Cautious Case: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   contribution: RM37.53 · Y3 breakeven: 5,959 · fundingNeeded: RM1,671,641 · 5-yr cash: −RM1,671,641 · discounted: −RM1,184,465
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base Case: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Base Case: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   contribution: RM43.23 · Y3 breakeven: 1,082 · breakeven month: 26 · payback month: 37 · fundingNeeded: RM323,081 · 5-yr cash: RM642,739 · discounted: RM257,653
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Ambitious Case: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Ambitious Case: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   contribution: RM43.19 · Y3 breakeven: 985 · payback month: 18 · fundingNeeded: RM293,318 · 5-yr cash: RM4,257,881 · discounted: RM2,542,329
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with Salaried Full-timers: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Base with Salaried Full-timers: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   contribution: RM160.32 · Y3 breakeven: 331 · breakeven month: 15 · fundingNeeded: RM368,098 · 5-yr cash: RM5,818,830 · discounted: RM3,273,078
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with Cloudflare Workers: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Base with Cloudflare Workers: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   fundingNeeded: RM319,620 · 5-yr cash: RM693,749 · discounted: RM289,818 · Y3 breakeven: 1,050
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with No Pre-launch Months: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Base with No Pre-launch Months: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   fundingNeeded: RM299,768 · 5-yr cash: RM666,052 · discounted: RM300,050 · Y3 breakeven: 1,082
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-lg">
-                <div className="font-bold text-emerald-800 dark:text-emerald-300">✓ Base with 0.5 FT Joining per Month: PASS</div>
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="p-3 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
+                <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF]">✓ Base with 0.5 FT Joining per Month: PASS</div>
+                <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-1">
                   fundingNeeded: RM322,481 · 5-yr cash: RM264,606 · discounted: RM40,606 · payback month: 42
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300">
+              <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300">
                 <div className="font-bold">✓ Model Invariants: PASS</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   Net sum matches cumulative cash; demand is 100% balanced across completed and lost visits; office rent and staff hires are RM0 in months 1–24.
@@ -489,7 +489,7 @@ export default function App() {
             <div className="pt-2 flex justify-end">
               <button
                 onClick={() => setShowTestModal(false)}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 min-h-[44px]"
+                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 min-h-[44px]"
               >
                 Close Dialog
               </button>

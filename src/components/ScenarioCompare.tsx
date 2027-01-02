@@ -68,7 +68,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <GitCompare className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <GitCompare className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Compare Scenarios
               </h2>
@@ -85,12 +85,12 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
               placeholder="e.g. Higher doctor volume"
               value={newScenarioName}
               onChange={(e) => setNewScenarioName(e.target.value)}
-              className="px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-[#00463C] outline-none min-h-[44px] min-w-[220px]"
+              className="px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-[#3F72AF] outline-none min-h-[44px] min-w-[220px]"
             />
             <button
               type="submit"
               disabled={!newScenarioName.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#00463C] text-white hover:bg-emerald-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap min-h-[44px]"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap min-h-[44px]"
             >
               <BookmarkPlus className="w-4 h-4" />
               <span>Save Scenario</span>
@@ -110,13 +110,13 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                       key={sc.id}
                       scope="col"
                       className={`py-3 px-4 text-right whitespace-nowrap min-w-[170px] ${
-                        sc.isCurrent ? 'bg-emerald-50/60 dark:bg-emerald-950/40 text-[#00463C] dark:text-[#E6F5C8]' : ''
+                        sc.isCurrent ? 'bg-[#DBE2EF]/60 dark:bg-[#112D4E]/60 text-[#112D4E] dark:text-[#DBE2EF]' : ''
                       }`}
                     >
                       <div className="flex items-center justify-end gap-1.5 font-bold">
                         <span>{sc.name}</span>
                         {sc.isCurrent && (
-                          <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-sans font-medium">
+                          <span className="text-[10px] bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white px-1.5 py-0.5 rounded font-sans font-medium">
                             Live
                           </span>
                         )}
@@ -125,7 +125,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                         {!sc.isCurrent && (
                           <button
                             onClick={() => onLoadScenario(sc.inputs)}
-                            className="text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline font-normal flex items-center gap-0.5"
+                            className="text-[11px] text-[#3F72AF] dark:text-[#7FA8D9] hover:underline font-normal flex items-center gap-0.5"
                           >
                             <span>Load</span>
                             <ArrowUpRight className="w-3 h-3" />
@@ -168,17 +168,17 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                       (sc.inputs.ftSalaried || m12Earnings >= sc.inputs.ftIncome);
 
                     let verdict = 'Not viable as set';
-                    let badgeClass = 'text-rose-600 dark:text-rose-400';
+                    let badgeClass = 'text-[#B3341F] dark:text-[#FF8B78]';
                     if (isNpvPositive && allPass) {
                       verdict = 'Viable';
-                      badgeClass = 'text-emerald-600 dark:text-emerald-400 font-bold';
+                      badgeClass = sc.isCurrent ? 'text-[#112D4E] dark:text-[#DBE2EF] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold';
                     } else if (isNpvPositive) {
                       verdict = 'Viable with fixes';
                       badgeClass = 'text-amber-600 dark:text-amber-400 font-semibold';
                     }
 
                     return (
-                      <td key={sc.id} className={`py-3 px-4 text-right font-sans font-medium ${badgeClass} ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
+                      <td key={sc.id} className={`py-3 px-4 text-right font-sans font-medium ${badgeClass} ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
                         {verdict}
                       </td>
                     );
@@ -191,7 +191,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                     Kept per visit
                   </td>
                   {scenarioColumns.map((sc) => (
-                    <td key={sc.id} className={`py-3 px-4 text-right font-semibold text-slate-900 dark:text-slate-100 ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
+                    <td key={sc.id} className={`py-3 px-4 text-right font-semibold text-slate-900 dark:text-slate-100 ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
                       {formatRM(sc.sim.unit.contribution - sc.sim.payrollPerVisit)}
                     </td>
                   ))}
@@ -203,7 +203,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                     Visits/mo to break even (Y3)
                   </td>
                   {scenarioColumns.map((sc) => (
-                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
+                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
                       {sc.sim.breakEvenVisits[2] !== null ? formatNumber(Math.round(sc.sim.breakEvenVisits[2])) : 'Never'}
                     </td>
                   ))}
@@ -215,7 +215,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                     Sustained break-even
                   </td>
                   {scenarioColumns.map((sc) => (
-                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
+                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
                       {sc.sim.breakEvenMonth !== null ? `Month ${sc.sim.breakEvenMonth}` : 'Never'}
                     </td>
                   ))}
@@ -227,7 +227,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                     Capital payback month
                   </td>
                   {scenarioColumns.map((sc) => (
-                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
+                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
                       {sc.sim.paybackMonth !== null ? `Month ${sc.sim.paybackMonth}` : 'Never'}
                     </td>
                   ))}
@@ -239,7 +239,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                     Deepest funding needed
                   </td>
                   {scenarioColumns.map((sc) => (
-                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}>
+                    <td key={sc.id} className={`py-3 px-4 text-right ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}>
                       {formatRM(sc.sim.fundingNeeded, { compact: true })}
                     </td>
                   ))}
@@ -256,8 +256,10 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                       <td
                         key={sc.id}
                         className={`py-3 px-4 text-right ${
-                          isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'
-                        } ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}
+                          isPos
+                            ? sc.isCurrent ? 'text-[#112D4E] dark:text-[#DBE2EF]' : 'text-[#3F72AF] dark:text-[#7FA8D9]'
+                            : 'text-[#B3341F] dark:text-[#FF8B78]'
+                        } ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}
                       >
                         {formatRM(sc.sim.fiveYearCash, { compact: true })}
                       </td>
@@ -276,8 +278,10 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                       <td
                         key={sc.id}
                         className={`py-3 px-4 text-right font-medium ${
-                          isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'
-                        } ${sc.isCurrent ? 'bg-emerald-50/30 dark:bg-emerald-950/20' : ''}`}
+                          isPos
+                            ? sc.isCurrent ? 'text-[#112D4E] dark:text-[#DBE2EF]' : 'text-[#3F72AF] dark:text-[#7FA8D9]'
+                            : 'text-[#B3341F] dark:text-[#FF8B78]'
+                        } ${sc.isCurrent ? 'bg-[#DBE2EF]/30 dark:bg-[#112D4E]/30' : ''}`}
                       >
                         {formatRM(sc.sim.npv, { compact: true })}
                       </td>

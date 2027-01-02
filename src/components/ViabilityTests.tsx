@@ -108,12 +108,12 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
           </div>
 
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className={passCount === 7 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}>
+            <span className={passCount === 7 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-slate-700 dark:text-slate-300'}>
               {passCount} of 7 Tests Passing
             </span>
             <div className="w-24 h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all ${passCount === 7 ? 'bg-emerald-600 dark:bg-emerald-400' : passCount >= 5 ? 'bg-amber-500' : 'bg-[#FF6F59]'}`}
+                className={`h-full transition-all ${passCount === 7 ? 'bg-[#3F72AF] dark:bg-[#7FA8D9]' : passCount >= 5 ? 'bg-amber-500' : 'bg-[#FF6F59]'}`}
                 style={{ width: `${(passCount / 7) * 100}%` }}
               />
             </div>
@@ -136,11 +136,15 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-bold ${
                         test.passed
-                          ? 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
-                          : 'bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'
+                          ? 'bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] border border-[#3F72AF]/40 dark:border-[#3F72AF]/60'
+                          : 'bg-rose-50 dark:bg-rose-950/80 text-[#B3341F] dark:text-[#FF8B78] border border-[#B3341F]/30 dark:border-[#FF8B78]/40'
                       }`}
                     >
-                      {test.passed ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                      {test.passed ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#3F72AF] dark:text-[#7FA8D9]" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-[#B3341F] dark:text-[#FF8B78]" />
+                      )}
                       <span>{test.passed ? 'PASS' : 'FAIL'}</span>
                     </span>
                   </div>
@@ -157,7 +161,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 font-mono text-xs space-y-1">
                   <div className="flex justify-between items-baseline gap-2">
                     <span className="text-slate-400 font-sans shrink-0">Outcome:</span>
-                    <span className={`font-semibold text-right ${test.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'}`}>
+                    <span className={`font-semibold text-right ${test.passed ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}`}>
                       {test.actualText}
                     </span>
                   </div>

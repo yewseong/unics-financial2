@@ -147,7 +147,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
             </p>
           </div>
 
-          <div className="text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 self-start sm:self-auto">
+          <div className="text-xs font-mono font-semibold bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] px-3 py-1.5 rounded-lg border border-[#3F72AF]/40 dark:border-[#3F72AF]/60 self-start sm:self-auto">
             <span>UNICSMED Keeps: {formatRM(keptPerVisit)}</span>
           </div>
         </div>
@@ -155,11 +155,11 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-xs bg-[#00463C] dark:bg-[#E6F5C8]" />
+            <span className="w-3 h-3 rounded-xs bg-[#112D4E] dark:bg-[#7FA8D9]" />
             <span className="text-slate-700 dark:text-slate-300">Base / Total Retained</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-xs bg-emerald-500" />
+            <span className="w-3 h-3 rounded-xs bg-[#3F72AF] dark:bg-[#7FA8D9]" />
             <span className="text-slate-700 dark:text-slate-300">Revenue Inflow</span>
           </span>
           <span className="flex items-center gap-1.5">
@@ -194,11 +194,11 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                   const y = getY(bar.topVal);
                   const h = Math.max(3, getY(bar.bottomVal) - y);
 
-                  let fillColor = '#00463C';
+                  let fillColor = '#112D4E';
                   if (bar.type === 'start' || bar.type === 'total') {
-                    fillColor = bar.endVal >= 0 ? '#00463C' : '#FF6F59';
+                    fillColor = bar.endVal >= 0 ? '#112D4E' : '#B3341F';
                   } else if (bar.type === 'increase') {
-                    fillColor = '#10B981';
+                    fillColor = '#3F72AF';
                   } else {
                     fillColor = '#FF6F59';
                   }
@@ -265,7 +265,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                 <div
                   key={`${bar.label}-${idx}`}
                   className={`flex-1 text-center px-1 cursor-pointer transition-colors ${
-                    hoveredIdx === idx ? 'text-[#00463C] dark:text-[#E6F5C8] font-bold' : 'text-slate-600 dark:text-slate-400'
+                    hoveredIdx === idx ? 'text-[#112D4E] dark:text-[#7FA8D9] font-bold' : 'text-slate-600 dark:text-slate-400'
                   }`}
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
@@ -290,7 +290,9 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                 {barData[hoveredIdx].desc}
               </span>
             </div>
-            <span className="font-mono font-bold text-sm text-[#00463C] dark:text-[#E6F5C8] shrink-0">
+            <span className={`font-mono font-bold text-sm shrink-0 ${
+              barData[hoveredIdx].value >= 0 ? 'text-[#112D4E] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'
+            }`}>
               {barData[hoveredIdx].value >= 0 && barData[hoveredIdx].type !== 'start' && barData[hoveredIdx].type !== 'total' ? '+' : ''}
               {formatRM(barData[hoveredIdx].value)}
             </span>

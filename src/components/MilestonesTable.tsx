@@ -21,7 +21,7 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ result }) => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <CalendarCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <CalendarCheck className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Operating Milestones
               </h2>
@@ -73,12 +73,12 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ result }) => {
                         {formatRM(row.hosting)}
                       </td>
                       <td className="py-3.5 px-4 text-right font-semibold">
-                        <span className={isProfitable ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'}>
+                        <span className={isProfitable ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}>
                           {formatRM(row.net)}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold">
-                        <span className={isCashPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'}>
+                        <span className={isCashPositive ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}>
                           {formatRM(row.cumulative)}
                         </span>
                       </td>

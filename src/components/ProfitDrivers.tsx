@@ -29,11 +29,11 @@ export const ProfitDrivers: React.FC<ProfitDriversProps> = ({ inputs }) => {
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pb-2">
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-xs bg-[#00463C] dark:bg-[#E6F5C8]" aria-hidden="true" />
+            <span className="w-3 h-3 rounded-xs bg-[#112D4E] dark:bg-[#7FA8D9]" aria-hidden="true" />
             <span className="font-medium text-slate-700 dark:text-slate-200">Top 3 Primary Drivers</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-xs bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
+            <span className="w-3 h-3 rounded-xs bg-[#3F72AF] dark:bg-slate-600" aria-hidden="true" />
             <span>Secondary Drivers</span>
           </div>
           <span className="text-slate-400">·</span>
@@ -77,8 +77,8 @@ export const ProfitDrivers: React.FC<ProfitDriversProps> = ({ inputs }) => {
                     <div
                       className={`h-full rounded-sm transition-all duration-300 ${
                         item.isTopThree
-                          ? 'bg-[#00463C] dark:bg-[#E6F5C8]'
-                          : 'bg-emerald-700/60 dark:bg-slate-600'
+                          ? 'bg-[#112D4E] dark:bg-[#7FA8D9]'
+                          : 'bg-[#3F72AF]/75 dark:bg-slate-600'
                       }`}
                       style={{ width: `${barWidthPct}%` }}
                     />
@@ -86,7 +86,7 @@ export const ProfitDrivers: React.FC<ProfitDriversProps> = ({ inputs }) => {
 
                   {/* 10% Cash Impact Figure */}
                   <div className="w-24 text-right shrink-0">
-                    <span className={`text-xs font-mono font-bold tabular-nums ${item.isTopThree ? 'text-[#00463C] dark:text-[#E6F5C8]' : 'text-slate-700 dark:text-slate-300'}`}>
+                    <span className={`text-xs font-mono font-bold tabular-nums ${item.isTopThree ? 'text-[#112D4E] dark:text-[#7FA8D9]' : 'text-slate-700 dark:text-slate-300'}`}>
                       +{formatRM(item.deltaCash, { compact: true })}
                     </span>
                   </div>
@@ -96,10 +96,10 @@ export const ProfitDrivers: React.FC<ProfitDriversProps> = ({ inputs }) => {
                 <div className="md:w-56 text-left md:text-right shrink-0 ml-7 md:ml-0">
                   <span className={`inline-block px-2.5 py-1 rounded text-xs font-medium font-mono ${
                     item.zeroThresholdNote.startsWith('Cannot fix')
-                      ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40'
+                      ? 'bg-rose-50 dark:bg-rose-950/60 text-[#B3341F] dark:text-[#FF8B78] border border-[#B3341F]/30 dark:border-[#FF8B78]/40'
                       : item.zeroThresholdNote.startsWith('Enough nurses') || item.zeroThresholdNote.startsWith('Not critical')
                       ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                      : 'bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] border border-[#3F72AF]/40 dark:border-[#3F72AF]/60'
                   }`}>
                     {item.zeroThresholdNote}
                   </span>

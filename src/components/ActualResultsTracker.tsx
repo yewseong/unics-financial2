@@ -132,7 +132,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <Activity className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Actual Results vs Plan Tracker
               </h2>
@@ -145,7 +145,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleLoadSampleActuals}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#00463C] dark:text-[#E6F5C8] border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors min-h-[38px]"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] border border-[#3F72AF]/40 dark:border-[#3F72AF]/60 hover:bg-[#DBE2EF]/80 transition-colors min-h-[38px]"
             >
               Load Sample Pilot Actuals
             </button>
@@ -164,11 +164,15 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
         {actuals.length > 0 && (
           <div className={`p-4 rounded-xl border flex items-center justify-between gap-3 text-xs ${
             totalFlags > 0
-              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 text-rose-800 dark:text-rose-300'
-              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300'
+              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 text-[#B3341F] dark:text-[#FF8B78]'
+              : 'bg-[#DBE2EF]/50 dark:bg-[#112D4E]/50 border border-[#3F72AF]/30 dark:border-[#3F72AF]/50 text-[#112D4E] dark:text-[#DBE2EF]'
           }`}>
             <div className="flex items-center gap-2 font-medium">
-              {totalFlags > 0 ? <AlertTriangle className="w-4 h-4 shrink-0 text-[#FF6F59]" /> : <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />}
+              {totalFlags > 0 ? (
+                <AlertTriangle className="w-4 h-4 shrink-0 text-[#FF6F59]" />
+              ) : (
+                <CheckCircle className="w-4 h-4 shrink-0 text-[#3F72AF] dark:text-[#7FA8D9]" />
+              )}
               <span>
                 {totalFlags > 0
                   ? `${totalFlags} month(s) contain metrics falling more than 20% behind the simulation forecast.`
@@ -223,7 +227,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                               value={c.actual.newPatients}
                               onChange={(e) => handleUpdateField(month, 'newPatients', Math.max(0, parseInt(e.target.value) || 0))}
                               className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.patCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                c.patCheck.isBehind ? 'border-rose-400 text-[#B3341F] dark:text-[#FF8B78] bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
                             <span className="text-[10px] text-slate-400 font-sans">/ {formatNumber(Math.round(c.plan.newPatients))}</span>
@@ -239,7 +243,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                               value={c.actual.visits}
                               onChange={(e) => handleUpdateField(month, 'visits', Math.max(0, parseInt(e.target.value) || 0))}
                               className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.visCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                c.visCheck.isBehind ? 'border-rose-400 text-[#B3341F] dark:text-[#FF8B78] bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
                             <span className="text-[10px] text-slate-400 font-sans">/ {formatNumber(Math.round(c.plan.visits))}</span>
@@ -256,7 +260,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                               value={c.actual.ft}
                               onChange={(e) => handleUpdateField(month, 'ft', Math.max(0, parseFloat(e.target.value) || 0))}
                               className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.ftCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                c.ftCheck.isBehind ? 'border-rose-400 text-[#B3341F] dark:text-[#FF8B78] bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
                             <span className="text-[10px] text-slate-400 font-sans">/ {c.plan.ft.toFixed(1)}</span>
@@ -273,7 +277,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                               value={c.actual.pt}
                               onChange={(e) => handleUpdateField(month, 'pt', Math.max(0, parseFloat(e.target.value) || 0))}
                               className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.ptCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                c.ptCheck.isBehind ? 'border-rose-400 text-[#B3341F] dark:text-[#FF8B78] bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
                             <span className="text-[10px] text-slate-400 font-sans">/ {c.plan.pt.toFixed(1)}</span>
@@ -290,7 +294,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                               value={c.actual.doctors}
                               onChange={(e) => handleUpdateField(month, 'doctors', Math.max(0, parseFloat(e.target.value) || 0))}
                               className={`w-14 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.docCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                c.docCheck.isBehind ? 'border-rose-400 text-[#B3341F] dark:text-[#FF8B78] bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
                             <span className="text-[10px] text-slate-400 font-sans">/ {c.plan.doctors.toFixed(1)}</span>
@@ -305,7 +309,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                               value={c.actual.net}
                               onChange={(e) => handleUpdateField(month, 'net', parseInt(e.target.value) || 0)}
                               className={`w-20 px-1.5 py-1 text-xs rounded border bg-white dark:bg-slate-900 font-bold ${
-                                c.netCheck.isBehind ? 'border-rose-400 text-rose-600 dark:text-rose-400 bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
+                                c.netCheck.isBehind ? 'border-rose-400 text-[#B3341F] dark:text-[#FF8B78] bg-rose-50/50' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
                               }`}
                             />
                             <span className="text-[10px] text-slate-400 font-sans">/ {formatRM(c.plan.net, { compact: true })}</span>
@@ -314,7 +318,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
 
                         {/* Difference */}
                         <td className="py-3 px-3 text-right font-bold whitespace-nowrap">
-                          <span className={c.diffNet >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#FF6F59]'}>
+                          <span className={c.diffNet >= 0 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}>
                             {c.diffNet >= 0 ? '+' : ''}{formatRM(c.diffNet)}
                           </span>
                         </td>
@@ -354,7 +358,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
               </select>
               <button
                 onClick={handleAddMonth}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00463C] text-white hover:bg-emerald-900 font-semibold transition-colors min-h-[38px]"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 font-semibold transition-colors min-h-[38px]"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Month</span>

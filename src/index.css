@@ -4,18 +4,52 @@
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --color-brand-deep: #00463C;
-  --color-brand-pale: #E6F5C8;
-  --color-brand-coral: #FF6F59;
+
+  /* Palette - Light mode */
+  --color-theme-navy: #112D4E;
+  --color-theme-blue: #3F72AF;
+  --color-theme-pale: #DBE2EF;
+  --color-theme-offwhite: #F9F7F7;
+
+  /* Losses, negative numbers, warnings */
+  --color-theme-coral: #FF6F59;
+  --color-theme-negative: #B3341F;
+
+  /* Dark mode */
+  --color-theme-dark-bg: #0B1A2E;
+  --color-theme-dark-section: #112D4E;
+  --color-theme-dark-bar: #7FA8D9;
+  --color-theme-negative-dark: #FF8B78;
+}
+
+:root {
+  --theme-navy: #112D4E;
+  --theme-blue: #3F72AF;
+  --theme-pale: #DBE2EF;
+  --theme-offwhite: #F9F7F7;
+  --theme-coral: #FF6F59;
+  --theme-negative: #B3341F;
+
+  --theme-dark-bg: #0B1A2E;
+  --theme-dark-section: #112D4E;
+  --theme-dark-bar: #7FA8D9;
+  --theme-negative-dark: #FF8B78;
 }
 
 body {
   font-family: var(--font-sans);
+  background-color: var(--theme-offwhite);
+  color: var(--theme-navy);
   margin: 0;
   padding: 0;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.dark body, html.dark body {
+  background-color: var(--theme-dark-bg);
+  color: var(--theme-offwhite);
 }
 
 h1, h2, h3, h4, .font-heading {
@@ -31,11 +65,11 @@ h1, h2, h3, h4, .font-heading {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.25);
+  background: rgba(63, 114, 175, 0.25);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.4);
+  background: rgba(63, 114, 175, 0.45);
 }
 
 @media print {
@@ -45,9 +79,9 @@ h1, h2, h3, h4, .font-heading {
   }
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #112D4E !important;
   }
-  header, #overview, #tests, #drivers, #assumptions, #waterfall, #risk, #actuals, #milestones, #pnl, #scenarios, #regulatory, footer, .sticky, [role="dialog"]:not(#directors-report-modal) {
+  header, #overview, #tests, #drivers, #assumptions, #waterfall, #risk, #actuals, #milestones, #provider-work, #pnl, #scenarios, #regulatory, footer, .sticky, [role="dialog"]:not(#directors-report-modal) {
     display: none !important;
   }
   #directors-report-modal {
@@ -64,4 +98,3 @@ h1, h2, h3, h4, .font-heading {
     break-after: page;
   }
 }
-

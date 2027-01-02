@@ -58,10 +58,10 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
   const allTestsPassed = test1 && test2 && test3 && test4 && test5 && test6 && test7;
 
   let verdict = 'Not viable as set';
-  let verdictColor = '#FF6F59';
+  let verdictColor = '#B3341F';
   if (result.npv >= 0 && allTestsPassed) {
     verdict = 'Viable';
-    verdictColor = '#00463C';
+    verdictColor = '#112D4E';
   } else if (result.npv >= 0) {
     verdict = 'Viable with fixes';
     verdictColor = '#D97706';
@@ -109,7 +109,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
         {/* Modal Top Bar (Hidden in Print) */}
         <div className="print:hidden flex items-center justify-between px-6 py-4 bg-slate-900 text-white border-b border-slate-800">
           <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-[#E6F5C8]" />
+            <FileText className="w-5 h-5 text-[#DBE2EF]" />
             <div>
               <h3 className="font-heading font-bold text-sm sm:text-base">
                 Director’s Strategic Report Preview
@@ -123,7 +123,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#00463C] text-white hover:bg-emerald-800 transition-colors shadow-sm min-h-[38px]"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 transition-colors shadow-sm min-h-[38px]"
             >
               <Printer className="w-4 h-4" />
               <span>Print / Save as PDF</span>
@@ -143,9 +143,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
           <div id="directors-report-print-root" className="space-y-8 max-w-[760px] mx-auto print:max-w-none text-slate-900">
             {/* PAGE 1: Executive Summary & Cumulative Cash Chart */}
             <div className="page-break space-y-6 pb-6 border-b border-slate-300 print:border-b-0 print:pb-0">
-              <div className="flex justify-between items-start border-b-2 border-[#00463C] pb-4">
+              <div className="flex justify-between items-start border-b-2 border-[#112D4E] pb-4">
                 <div>
-                  <div className="text-xs font-bold tracking-widest uppercase text-[#00463C]">
+                  <div className="text-xs font-bold tracking-widest uppercase text-[#112D4E]">
                     UNICSMED Viability Simulator · Board Memorandum
                   </div>
                   <h1 className="font-heading text-2xl font-black text-slate-900 tracking-tight mt-1">
@@ -167,8 +167,8 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
               <div
                 className="p-4 rounded-xl border flex items-center justify-between gap-4"
                 style={{
-                  backgroundColor: verdict === 'Viable' ? '#F0FDF4' : verdict === 'Viable with fixes' ? '#FFFBEB' : '#FEF2F2',
-                  borderColor: verdict === 'Viable' ? '#BBF7D0' : verdict === 'Viable with fixes' ? '#FDE68A' : '#FECACA',
+                  backgroundColor: verdict === 'Viable' ? '#DBE2EF' : verdict === 'Viable with fixes' ? '#FFFBEB' : '#FEF2F2',
+                  borderColor: verdict === 'Viable' ? '#3F72AF' : verdict === 'Viable with fixes' ? '#FDE68A' : '#FECACA',
                 }}
               >
                 <div>
@@ -193,7 +193,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 <div className="text-right shrink-0 bg-white/80 p-2.5 rounded-lg border border-slate-200 text-xs">
                   <div className="font-bold text-slate-800">{estimateCount} of {totalAssumptions} Assumptions</div>
                   <div className="text-[11px] text-slate-500">are currently Estimates</div>
-                  <div className="text-[10px] text-emerald-700 font-medium mt-0.5">
+                  <div className="text-[10px] text-[#112D4E] font-medium mt-0.5">
                     {quoteCount} Quotes · {pilotCount} Pilot Results
                   </div>
                 </div>
@@ -216,7 +216,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   <div className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-0.5">
                     {formatRM(result.fundingNeeded, { compact: true })}
                   </div>
-                  <div className={`text-[10px] font-semibold mt-0.5 ${result.fundingNeeded <= inputs.funding ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  <div className={`text-[10px] font-semibold mt-0.5 ${result.fundingNeeded <= inputs.funding ? 'text-[#112D4E]' : 'text-[#B3341F]'}`}>
                     {result.fundingNeeded <= inputs.funding ? 'Covered by budget' : 'Deficit vs budget'}
                   </div>
                 </div>
@@ -233,7 +233,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
 
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
                   <div className="text-[11px] text-slate-500 font-medium">5-Year Net Cash</div>
-                  <div className={`text-xl font-bold font-mono tabular-nums mt-0.5 ${result.fiveYearCash >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  <div className={`text-xl font-bold font-mono tabular-nums mt-0.5 ${result.fiveYearCash >= 0 ? 'text-[#112D4E]' : 'text-[#B3341F]'}`}>
                     {formatRM(result.fiveYearCash, { compact: true })}
                   </div>
                   <div className="text-[10px] text-slate-500 mt-0.5">
@@ -253,7 +253,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-36">
                     <line x1={padLeft} y1={zeroY} x2={width - padRight} y2={zeroY} stroke="#94A3B8" strokeWidth="1" strokeDasharray="3 3" />
                     <text x={padLeft - 8} y={zeroY + 3} fill="#64748B" fontSize="10" textAnchor="end" fontFamily="monospace">RM0</text>
-                    <path d={lineD} fill="none" stroke="#00463C" strokeWidth="2.5" />
+                    <path d={lineD} fill="none" stroke="#112D4E" strokeWidth="2.5" />
                     {points[months.findIndex((m) => m.m === result.lowestMonth)] && (
                       <circle
                         cx={points[months.findIndex((m) => m.m === result.lowestMonth)].x}
@@ -282,7 +282,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   <span className="text-slate-500 ml-2">| Deepest Cash Requirement: </span>
                   <span className="font-mono text-slate-700">{formatRM(result.fundingNeeded)}</span>
                 </div>
-                <span className={`font-bold ${result.fundingNeeded <= inputs.funding ? 'text-emerald-700' : 'text-rose-700'}`}>
+                <span className={`font-bold ${result.fundingNeeded <= inputs.funding ? 'text-[#112D4E]' : 'text-[#B3341F]'}`}>
                   {result.fundingNeeded <= inputs.funding ? 'Fully Covered' : `Shortfall of ${formatRM(result.fundingNeeded - inputs.funding)}`}
                 </span>
               </div>
@@ -309,7 +309,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 <tbody className="divide-y divide-slate-200 font-mono">
                   <tr>
                     <td className="p-2 font-sans font-medium">1. Each visit makes money</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test1 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test1 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test1 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">{formatRM(keptPerVisit)} kept/visit</td>
@@ -317,7 +317,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tr>
                   <tr>
                     <td className="p-2 font-sans font-medium">2. Patient value ≥ 3× marketing</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test2 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test2 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test2 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">{formatRM(result.patientValue)} value</td>
@@ -325,7 +325,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tr>
                   <tr>
                     <td className="p-2 font-sans font-medium">3. Monthly break-even ≤ 36 mos</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test3 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test3 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test3 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">
@@ -335,7 +335,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tr>
                   <tr>
                     <td className="p-2 font-sans font-medium">4. Funding covers deepest point</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test4 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test4 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test4 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">{formatRM(result.fundingNeeded)} deficit</td>
@@ -343,7 +343,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tr>
                   <tr>
                     <td className="p-2 font-sans font-medium">5. Beats required annual return</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test5 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test5 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test5 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">{formatRM(result.npv)}</td>
@@ -351,7 +351,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tr>
                   <tr>
                     <td className="p-2 font-sans font-medium">6. Providers earn enough to stay</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test6 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test6 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test6 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">
@@ -362,7 +362,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tr>
                   <tr>
                     <td className="p-2 font-sans font-medium">7. Full-time earnings realistic by M12</td>
-                    <td className={`p-2 text-center font-sans font-bold ${test7 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    <td className={`p-2 text-center font-sans font-bold ${test7 ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {test7 ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-2 text-right">
@@ -407,7 +407,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                           <td className="p-2 text-right">{Math.round(row.ptBooked * 100)}%</td>
                           <td className="p-2 text-right">{row.doctors.toFixed(1)}</td>
                           <td className="p-2 text-right">{Math.round(row.docBooked * 100)}%</td>
-                          <td className={`p-2 text-right font-bold ${lost > 0 ? 'text-rose-700' : 'text-slate-400'}`}>
+                          <td className={`p-2 text-right font-bold ${lost > 0 ? 'text-[#B3341F]' : 'text-slate-400'}`}>
                             {lost > 0 ? lost : '0'}
                           </td>
                         </tr>
@@ -422,7 +422,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
                   <div>
                     <span className="font-bold text-slate-800">Monte Carlo Simulation (2,000 runs): </span>
-                    <span className="font-semibold text-emerald-800">{riskData.positiveChanceText}</span>
+                    <span className="font-semibold text-[#112D4E]">{riskData.positiveChanceText}</span>
                   </div>
                   <div className="font-mono text-slate-600">
                     Median: <strong>{formatRM(riskData.median, { compact: true })}</strong> · P10: {formatRM(riskData.p10, { compact: true })}
@@ -470,7 +470,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                     ].map((row) => {
                       const sumY = (y: number) =>
                         result.months
-                          .filter((m) => m.m > 12 * (y - 1) && m.m <= 12 * y)
+                            .filter((m) => m.m > 12 * (y - 1) && m.m <= 12 * y)
                           .reduce((a, m) => a + m[row.key], 0);
                       const totalAll = result.months.reduce((a, m) => a + m[row.key], 0);
 
@@ -482,7 +482,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                           <td className="p-1.5 text-right">{formatRM(sumY(3))}</td>
                           <td className="p-1.5 text-right">{formatRM(sumY(4))}</td>
                           <td className="p-1.5 text-right">{formatRM(sumY(5))}</td>
-                          <td className={`p-1.5 text-right font-bold ${row.isTotal ? (totalAll >= 0 ? 'text-emerald-700' : 'text-rose-700') : ''}`}>
+                          <td className={`p-1.5 text-right font-bold ${row.isTotal ? (totalAll >= 0 ? 'text-[#112D4E]' : 'text-[#B3341F]') : ''}`}>
                             {formatRM(totalAll)}
                           </td>
                         </tr>

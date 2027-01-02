@@ -66,7 +66,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <Dices className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <Dices className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Risk Simulation (2,000 Monte Carlo Runs)
               </h2>
@@ -106,7 +106,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
         <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-md border border-slate-800 space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
             <div>
-              <span className="text-xs font-bold tracking-wider uppercase text-emerald-400">
+              <span className="text-xs font-bold tracking-wider uppercase text-[#7FA8D9]">
                 5-Year Capital Payback Probability
               </span>
               <h3 className="font-heading text-2xl sm:text-3xl font-extrabold text-white mt-1">
@@ -118,7 +118,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
             </div>
 
             <div className="flex items-center gap-3 bg-slate-800/80 px-4 py-3 rounded-xl border border-slate-700 shrink-0">
-              <ShieldCheck className="w-5 h-5 text-emerald-400" />
+              <ShieldCheck className="w-5 h-5 text-[#7FA8D9]" />
               <div>
                 <div className="text-[11px] text-slate-400">Funding Coverage Rate</div>
                 <div className="text-lg font-mono font-bold text-white tabular-nums">
@@ -138,7 +138,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
                   <span>Deficit (&lt; RM0)</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#E6F5C8]" />
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#7FA8D9]" />
                   <span>Surplus (&ge; RM0)</span>
                 </span>
               </div>
@@ -164,7 +164,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
                         width={binWidth - 2}
                         height={Math.max(2, barH)}
                         rx={2}
-                        fill={isPositive ? '#E6F5C8' : '#FF6F59'}
+                        fill={isPositive ? '#7FA8D9' : '#FF6F59'}
                         opacity={0.85}
                         className="transition-all hover:opacity-100 cursor-pointer"
                       >
@@ -194,7 +194,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
             </div>
 
             <div className="bg-slate-950/50 p-4 rounded-xl border border-slate-800">
-              <span className="text-xs text-emerald-300 font-medium block">Middle result (Median)</span>
+              <span className="text-xs text-[#7FA8D9] font-medium block">Middle result (Median)</span>
               <span className="font-heading text-xl font-bold font-mono tabular-nums text-white block mt-1">
                 {formatRM(riskData.median, { compact: true })}
               </span>
@@ -202,7 +202,7 @@ export const RiskSimulation: React.FC<RiskSimulationProps> = ({ inputs }) => {
             </div>
 
             <div className="bg-slate-950/50 p-4 rounded-xl border border-slate-800">
-              <span className="text-xs text-emerald-300 font-medium block">One-in-ten high (90th percentile)</span>
+              <span className="text-xs text-[#7FA8D9] font-medium block">One-in-ten high (90th percentile)</span>
               <span className="font-heading text-xl font-bold font-mono tabular-nums text-white block mt-1">
                 {formatRM(riskData.p90, { compact: true })}
               </span>
