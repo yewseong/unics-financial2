@@ -3,7 +3,7 @@ import type { Inputs } from '../../engine.ts';
 import type { AssumptionsMetadataMap, AssumptionSource } from '../../types.ts';
 import type { PageId } from '../../constants/pageInputs.ts';
 import { PAGE_INPUTS } from '../../constants/pageInputs.ts';
-import { BASE_INPUTS, INPUT_CATEGORIES } from '../../constants/presets.ts';
+import { BASE_INPUTS, INPUT_CATEGORIES, NO_UPPER_LIMIT } from '../../constants/presets.ts';
 import { rm } from '../../pages/parts.tsx';
 
 type Key = keyof Inputs;
@@ -23,7 +23,7 @@ const LABELS: Partial<Record<Key, string>> = {
   patientBudgetY1: 'Marketing a month, year 1', patientBudgetY2: 'Marketing a month, year 2', patientBudgetY3: 'Marketing a month, year 3', patientBudgetY4: 'Marketing a month, year 4', patientBudgetY5: 'Marketing a month, year 5',
   nurseBudgetEarly: 'Nurse recruitment a month, years 1 and 2', nurseBudgetLater: 'Nurse recruitment a month, years 3 to 5',
   visitsPerHire: 'Visits a month per extra staff member', hirePay: 'Extra staff pay a month', firstHireMonth: 'First extra hire, month', officeRent: 'Office rent a month', officeSetup: 'Office deposit and setup',
-  freePatients: 'Unpaid new patients, month 1', maxPatients: 'Most new patients a month', boughtViaUnicsmedPct: 'Dressings bought through UNICSMED', ftIncome: 'Income a full-time nurse needs a month',
+  boughtViaUnicsmedPct: 'Dressings bought through UNICSMED', ftIncome: 'Income a full-time nurse needs a month',
   ftStart: 'Full-time nurses at launch', ftLeavingPct: 'Full-time nurses leaving a month', ptStart: 'Part-time nurses at launch', ptLeavingPct: 'Part-time nurses leaving a month',
   subscription: 'Subscription a month per nurse or doctor', adminChargePct: 'Admin charge, share of booking fee', doctorChargePct: 'Doctor admin charge, share of booking fee',
   docStart: 'Doctors at launch', docJoining: 'Doctors joining a month', docLeavingPct: 'Doctors leaving a month',
@@ -40,13 +40,14 @@ interface Props {
 
 interface FieldProps {
   id: string; label: string; unit: string; min: number; max: number; step: number; value: number; base: number;
+  noLimit?: boolean; // any larger number can be typed, and the slider stretches to fit
   onChange: (v: number) => void; onStart: () => void; children?: React.ReactNode; info?: () => void;
 }
-const Field: React.FC<FieldProps> = ({ id, label, unit, min, max, step, value, base, onChange, onStart, children, info }) => {
+const Field: React.FC<FieldProps> = ({ id, label, unit, min, max, step, value, base, noLimit, onChange, onStart, children, info }) => {
   const [draft, setDraft] = useState<string | null>(null); // text while typing; used when the box is left or Enter is pressed
   const commit = () => {
     if (draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft))) {
-      const v = Math.min(max, Math.max(min, Number(draft)));
+      const v = Math.min(noLimit ? Number.MAX_SAFE_INTEGER : max, Math.max(min, Number(draft)));
       if (v !== value) { onStart(); onChange(v); }
     }
     setDraft(null);
@@ -58,12 +59,12 @@ const Field: React.FC<FieldProps> = ({ id, label, unit, min, max, step, value, b
         <label htmlFor={id}>{label}</label>
         <span className="vn">
           {unit === 'RM' ? 'RM' : unit === 'USD' ? 'US$' : ''}
-          <input id={id} type="number" inputMode="decimal" min={min} max={max} step={step} value={draft ?? value}
+          <input id={id} type="number" inputMode="decimal" min={min} max={noLimit ? undefined : max} step={step} value={draft ?? value}
             onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
           {unit === '%' ? '%' : ''}
         </span>
       </div>
-      <input type="range" aria-label={`${label}, slider`} min={min} max={max} step={step} value={value}
+      <input type="range" aria-label={`${label}, slider`} min={min} max={noLimit ? Math.max(max, value) : max} step={step} value={value}
         onPointerDown={onStart} onKeyDown={onStart} onChange={(e) => onChange(Number(e.target.value))} />
       <div className="vb"><span>Base: {baseText}</span>{info && <button type="button" onClick={info} aria-label={`Source and note for ${label}`}>i</button>}</div>
       {children}
@@ -92,7 +93,7 @@ export const VariablePanel: React.FC<Props> = ({ page, title, inputs, onEdit, me
     if (group) {
       const sum = (s: Inputs) => group.keys.reduce((a, k) => a + Number(s[k]), 0);
       return (
-        <Field key={key} id={`g-${key}`} label={group.label} unit="%" min={30} max={200} step={5} base={100}
+        <Field key={key} id={`g-${key}`} label={group.label} unit="%" min={30} max={200} step={5} base={100} noLimit={key === 'patientBudgetY1'}
           value={Math.round((sum(inputs) / sum(BASE_INPUTS)) * 1000) / 10} onStart={start}
           onChange={(v) => onEdit({ ...inputs, ...Object.fromEntries(group.keys.map((k) => [k, Math.round(Number(BASE_INPUTS[k]) * v) / 100])) } as Inputs, editId.current)} />
       );
@@ -113,7 +114,7 @@ export const VariablePanel: React.FC<Props> = ({ page, title, inputs, onEdit, me
     if (!f) return null;
     const meta = metadata[key] ?? { source: 'Estimate' as AssumptionSource, note: '' };
     return (
-      <Field key={key} id={`i-${key}`} label={LABELS[key] ?? f.label} unit={f.unit} min={f.min} max={f.max} step={f.step}
+      <Field key={key} id={`i-${key}`} label={LABELS[key] ?? f.label} unit={f.unit} min={f.min} max={f.max} step={f.step} noLimit={NO_UPPER_LIMIT.includes(key)}
         value={Number(inputs[key])} base={Number(BASE_INPUTS[key])} onStart={start} onChange={(v) => set(key, v)}
         info={() => setInfoKey(infoKey === key ? null : key)}>
         {infoKey === key && (

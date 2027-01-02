@@ -120,6 +120,9 @@
 .ps .inl { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
 .ps .inl label { flex: 1; margin: 0; }
 .ps .ppl li { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-top: 1px solid var(--line); overflow-wrap: anywhere; gap: 12px; }
+.ps .wk { margin: 16px 0; }
+.ps .bx .wk { margin-bottom: 0; }
+.ps .bx .two-btn { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
 .ps .says { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: var(--pan); }
 .ps .ask { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .ps .sc1 > p { margin-bottom: 12px; white-space: pre-line; overflow-wrap: anywhere; }

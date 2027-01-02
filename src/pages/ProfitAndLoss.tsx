@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { PageProps } from './pages.tsx';
 import { LINES, monthAmounts, yearAmounts, downloadProfitAndLoss } from '../utils/profitAndLoss.ts';
+import { downloadDirectCosts } from '../utils/directCosts.ts';
 import { MonthChart, shortMoney } from './MonthChart.tsx';
 import { Box, num, rm, Stat } from './parts.tsx';
 
@@ -12,9 +13,9 @@ export const ProfitAndLoss: React.FC<PageProps> = ({ inputs, base, scenario, nam
   const years = useMemo(() => yearAmounts(inputs, scenario), [inputs, scenario]);
   const end = years[6].amounts, baseTotal = base.fiveYearCash;
   const baseRevenue = base.months.reduce((a, m) => a + m.income, 0);
-  const download = async () => {
+  const download = async (make: typeof downloadProfitAndLoss) => {
     setSays('');
-    try { await downloadProfitAndLoss(inputs, scenario, name); } catch { setSays('The spreadsheet could not be made. Please try again.'); }
+    try { await make(inputs, scenario, name); } catch { setSays('The spreadsheet could not be made. Please try again.'); }
   };
   return (
     <>
@@ -34,7 +35,11 @@ export const ProfitAndLoss: React.FC<PageProps> = ({ inputs, base, scenario, nam
         ]} />
       </Box>
       <section className="bx">
-        <header><h2>Five-year profit and loss, RM</h2><button type="button" className="btn" onClick={download}>Download spreadsheet</button></header>
+        <header><h2>Five-year profit and loss, RM</h2></header>
+        <div className="wk two-btn">
+          <button type="button" className="btn" onClick={() => download(downloadProfitAndLoss)}>Download spreadsheet</button>
+          <button type="button" className="btn" onClick={() => download(downloadDirectCosts)}>Download direct costs</button>
+        </div>
         {says && <p role="status" className="says">{says}</p>}
         <div className="wrap">
           <table className="tt pay pnl">

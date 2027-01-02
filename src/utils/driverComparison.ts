@@ -25,8 +25,6 @@ export const DRIVERS: Driver[] = [
     value: (s) => s.adminChargePct, worse: (s) => scale(s, ['adminChargePct', 'doctorChargePct'], 0.9) },
   { id: 'visits', group: 'revenue', label: 'Visits per patient', format: 'number', keys: ['visitsPerPatient', 'visitsPerMonth'],
     value: (s) => s.visitsPerPatient, worse: (s) => scale(s, ['visitsPerPatient'], 0.9) },
-  { id: 'ceiling', group: 'revenue', label: 'Most new patients a month', format: 'number', keys: ['maxPatients'],
-    value: (s) => s.maxPatients, worse: (s) => scale(s, ['maxPatients'], 0.9) },
   { id: 'capacity', group: 'revenue', label: 'Visits nurses can cover, month 24', format: 'number',
     keys: ['ftPerDay', 'ftDays', 'ptPerDay', 'ptDays', 'ftStart', 'ptStart', 'ftSharePct', 'ftLeavingPct', 'ptLeavingPct', 'nurseCost', 'nurseBudgetEarly',
       'nurseBudgetLater', 'nursesPerPartner', 'partnerDoctorPct', 'partnersStart', 'partnersJoining', 'partnersLeavingPct', 'officeHoursPct'],

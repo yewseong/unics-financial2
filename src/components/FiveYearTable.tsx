@@ -119,7 +119,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
     },
     {
       label: 'Patient marketing',
-      desc: 'Monthly ad spend acquiring new paying patients up to operating ceiling',
+      desc: 'Monthly ad spend acquiring new paying patients',
       getValue: (p: PeriodSummary) => p.patientMarketing,
       isTotal: false,
     },

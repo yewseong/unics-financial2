@@ -12,7 +12,7 @@ Shows the directors of UNICSMED which revenue and cost drivers decide whether th
 
 ## How growth works
 
-- New patients a month = marketing budget divided by cost per new patient, rounded up, to a ceiling.
+- New patients a month = marketing budget divided by cost per new patient, rounded up. There is no upper limit. Patients beyond what nurses can cover show as visits lost.
 - New nurses a month = recruitment budget divided by cost per new nurse, rounded up, plus those brought by partners.
 - Each provider's capacity = patients a day x days worked a month.
 - Partners earn a fixed amount a month from the subscriptions of the people they referred: for each active subscriber, or one sum for the tier. The amount depends on how many they have: Tier 1 from 5, Tier 2 from 21, Tier 3 from 51. Below 5 they earn nothing. It can never be more than the subscription.

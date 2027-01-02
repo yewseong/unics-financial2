@@ -8,7 +8,7 @@ export type Inputs = {
   doctorSharePct: number; doctorFee: number; doctorChargePct: number; minDoctorPay: number;
   // Demand
   patientCost: number; patientBudgetY1: number; patientBudgetY2: number; patientBudgetY3: number; patientBudgetY4: number; patientBudgetY5: number;
-  freePatients: number; freeGrowthPct: number; maxPatients: number; visitsPerPatient: number; visitsPerMonth: number;
+  freePatients: number; freeGrowthPct: number; visitsPerPatient: number; visitsPerMonth: number;
   officeHoursPct: number; lateCancelPct: number;
   // Recruiting nurses directly
   nurseCost: number; nurseBudgetEarly: number; nurseBudgetLater: number; ftSharePct: number; doctorCost: number;
@@ -83,7 +83,7 @@ export function visitEconomics(s: Inputs, kind: 'nurse' | 'doctor') {
 }
 
 // A few partners bring most of the providers: 20% of partners bring 60%, the next 30% bring 30%, the rest bring 10%
-const PARTNER_SPREAD = [[0.2, 0.6], [0.3, 0.3], [0.5, 0.1]];
+export const PARTNER_SPREAD = [[0.2, 0.6], [0.3, 0.3], [0.5, 0.1]];
 
 // What one partner earns a month, by how many active paying subscribers that partner referred. Either a fixed amount
 // for each subscriber, or one fixed sum for the tier. It is never more than the subscriptions those people pay
@@ -165,12 +165,11 @@ export function simulate(s: Inputs) {
   let partners = s.affiliates ? s.partnersStart : 0, totalVisits = 0, docTotal = 0;
   for (let m = 1; m <= 60; m++) {
     const year = Math.ceil(m / 12);
-    // Patients: unpaid ones first, if any, then the budget divided by the cost per conversion, rounded up, to the ceiling
-    const freePatients = Math.min(s.maxPatients, s.freePatients * Math.pow(1 + s.freeGrowthPct / 100, m - 1));
-    const cost = Math.max(1, s.patientCost);
-    const paidPatients = Math.min(peopleWon(budgets[year - 1], cost), s.maxPatients - freePatients);
+    // Patients: unpaid ones first, if any, then the budget divided by the cost per conversion, rounded up. There is no upper limit
+    const freePatients = s.freePatients * Math.pow(1 + s.freeGrowthPct / 100, m - 1);
+    const paidPatients = peopleWon(budgets[year - 1], s.patientCost);
     const newPatients = freePatients + paidPatients;
-    const patientMarketing = Math.min(budgets[year - 1], paidPatients * cost); // money beyond the ceiling is not spent
+    const patientMarketing = budgets[year - 1];
     arrivals.push(newPatients);
     let demand = 0;
     for (let j = 0; j < cohortMonths && j < m; j++) demand += arrivals[m - 1 - j] * Math.min(perMonth, v - j * perMonth);

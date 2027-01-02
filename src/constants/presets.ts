@@ -38,7 +38,6 @@ const GROUPS: { id: string; title: string; rows: Row[]; choices?: Choice[] }[] =
       ['patientBudgetY5', 'Marketing budget per month, year 5', 'RM', 20000, 0, 200000, 500, 'Assumed', 'Monthly patient marketing budget Year 5'],
       ['freePatients', 'Unpaid new patients in month 1', '', 0, 0, 200, 1, 'Optional; on top of those won by marketing', 'Unpaid new patients in month 1 from clinics and word of mouth'],
       ['freeGrowthPct', 'Monthly growth in unpaid patients', '%', 0, 0, 30, 0.5, 'Assumed', 'Monthly compound growth in unpaid patient referrals'],
-      ['maxPatients', 'Most new patients per month', '', 200, 10, 1500, 10, 'Your ceiling; budget beyond it is not spent', 'Platform operating capacity ceiling in service zones'],
     ],
   },
   {
@@ -185,6 +184,9 @@ const GROUPS: { id: string; title: string; rows: Row[]; choices?: Choice[] }[] =
   },
 ];
 
+// Any amount can be typed here. Their sliders stretch to fit
+export const NO_UPPER_LIMIT: (keyof Inputs)[] = ['patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'patientBudgetY4', 'patientBudgetY5', 'freePatients'];
+
 export const INPUT_CATEGORIES: InputCategory[] = GROUPS.map(({ id, title, rows, choices = [] }) => ({
   id,
   title,
@@ -209,7 +211,7 @@ export const PRESET_SCENARIOS: ScenarioPreset[] = [
     name: 'Cautious',
     description: 'Lower admin charge, costlier patients, fewer visits and a later, dearer launch.',
     inputs: {
-      ...BASE_INPUTS, adminChargePct: 40, doctorChargePct: 40, patientCost: 200, maxPatients: 120, visitsPerPatient: 8, nursesPerPartner: 0.1,
+      ...BASE_INPUTS, adminChargePct: 40, doctorChargePct: 40, patientCost: 200, visitsPerPatient: 8, nursesPerPartner: 0.1,
       ftPerDay: 3, ptDays: 6, build: 250000, preLaunchMonths: 6,
     },
   },
@@ -219,7 +221,7 @@ export const PRESET_SCENARIOS: ScenarioPreset[] = [
     description: 'Higher admin charge, cheaper and larger patient marketing, more visits and more active partners.',
     inputs: {
       ...BASE_INPUTS, adminChargePct: 75, doctorChargePct: 75, patientCost: 90, patientBudgetY1: 4500, patientBudgetY2: 10500, patientBudgetY3: 22500,
-      patientBudgetY4: 30000, patientBudgetY5: 30000, maxPatients: 350, visitsPerPatient: 14, partnersJoining: 1, nursesPerPartner: 0.4,
+      patientBudgetY4: 30000, patientBudgetY5: 30000, visitsPerPatient: 14, partnersJoining: 1, nursesPerPartner: 0.4,
     },
   },
 ];

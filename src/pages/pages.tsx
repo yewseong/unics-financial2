@@ -16,6 +16,7 @@ import { Bar, Box, CashChart, num, Pairs, rm, Stat, yearRows } from './parts.tsx
 import type { PairRow } from './parts.tsx';
 import { MonthChart } from './MonthChart.tsx';
 import { ProfitAndLoss } from './ProfitAndLoss.tsx';
+import { WorkingsButton } from './WorkingsButton.tsx';
 
 export interface PageProps {
   inputs: Inputs;
@@ -83,6 +84,8 @@ const Drivers: React.FC<PageProps> = ({ inputs, name }) => {
           { label: 'Nurses and doctors', color: 'var(--base)', values: care.map((c) => c.people) },
           { label: 'Patients', color: 'var(--sc)', values: care.map((c) => c.patients) },
         ]} />
+        {scenario.lostPct > 5 && <p className="says">{Math.round(scenario.lostPct)}% of visits are lost because there are not enough nurses and doctors.</p>}
+        <WorkingsButton inputs={inputs} scenario={scenario} name={name} />
       </Box>
       <div className="two">
         <Box title="Revenue drivers">{card('revenue')}</Box>
@@ -135,7 +138,7 @@ const Price: React.FC<PageProps> = ({ inputs, base, scenario }) => {
   );
 };
 
-const Patients: React.FC<PageProps> = ({ inputs, base, scenario }) => {
+const Patients: React.FC<PageProps> = ({ inputs, base, scenario, name }) => {
   const times = scenario.patientValue / Math.max(1, inputs.patientCost), baseTimes = base.patientValue / B.patientCost;
   return (
     <>
@@ -163,12 +166,13 @@ const Patients: React.FC<PageProps> = ({ inputs, base, scenario }) => {
           })}
         </div>
       </Box>
+      <WorkingsButton inputs={inputs} scenario={scenario} name={name} />
       <Full><MilestonesTable result={scenario} /></Full>
     </>
   );
 };
 
-const Nurses: React.FC<PageProps> = ({ inputs, base, scenario }) => {
+const Nurses: React.FC<PageProps> = ({ inputs, base, scenario, name }) => {
   const lost = scenario.lostPct, earns = at(scenario, 12).ftEarnings;
   return (
     <>
@@ -196,6 +200,7 @@ const Nurses: React.FC<PageProps> = ({ inputs, base, scenario }) => {
       <Box title="Patients for each nurse or doctor">
         <Pairs rows={YEARS.map((y): PairRow => [`Month ${12 * y}`, careRatio(B, base, 12 * y).each, careRatio(inputs, scenario, 12 * y).each])} format={(n) => `1 : ${n.toFixed(1)}`} />
       </Box>
+      <WorkingsButton inputs={inputs} scenario={scenario} name={name} />
       <Full><ProviderWorkTable inputs={inputs} result={scenario} /></Full>
     </>
   );

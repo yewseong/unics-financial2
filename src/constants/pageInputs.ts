@@ -9,7 +9,7 @@ export const PAGE_INPUTS: Record<PageId, { visible: (keyof Inputs)[]; more: (key
       'adminChargePct',
       'subscription',
       'visitsPerPatient',
-      'maxPatients',
+
       'patientCost',
       'patientBudgetY1', // moves all five years together
       'teamY1', // moves all five years together
@@ -24,7 +24,7 @@ export const PAGE_INPUTS: Record<PageId, { visible: (keyof Inputs)[]; more: (key
   },
   patients: {
     visible: ['patientCost', 'patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'visitsPerPatient'],
-    more: ['patientBudgetY4', 'patientBudgetY5', 'maxPatients', 'visitsPerMonth', 'officeHoursPct', 'freePatients', 'freeGrowthPct'],
+    more: ['patientBudgetY4', 'patientBudgetY5', 'visitsPerMonth', 'officeHoursPct', 'freePatients', 'freeGrowthPct'],
   },
   nurses: {
     visible: ['ftPerDay', 'ftDays', 'ptPerDay', 'ptDays', 'docPerDay', 'docDays', 'nurseCost', 'nurseBudgetEarly', 'nurseBudgetLater'],

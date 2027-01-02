@@ -1,6 +1,6 @@
 import { Inputs } from '../engine.ts';
 import { SavedScenario, AssumptionsMetadataMap, ActualMonthData } from '../types.ts';
-import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA, INPUT_CATEGORIES } from '../constants/presets.ts';
+import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA, INPUT_CATEGORIES, NO_UPPER_LIMIT } from '../constants/presets.ts';
 
 const STORAGE_KEY_INPUTS = 'unicsmed_sim_inputs_v3';
 const STORAGE_KEY_OLD_INPUTS_V2 = 'unicsmed_sim_inputs_v2';
@@ -42,7 +42,7 @@ export const MIGRATION_NOTICE_MESSAGE =
 export const INPUT_LIMITS: Partial<Record<keyof Inputs, { min: number; max: number }>> = {};
 INPUT_CATEGORIES.forEach((cat) => {
   cat.fields.forEach((f) => {
-    INPUT_LIMITS[f.key] = { min: f.min, max: f.max };
+    INPUT_LIMITS[f.key] = { min: f.min, max: NO_UPPER_LIMIT.includes(f.key) ? Number.MAX_SAFE_INTEGER : f.max };
   });
   cat.choices?.forEach((c) => {
     if (typeof c.base === 'number') {

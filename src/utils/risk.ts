@@ -39,7 +39,6 @@ export function runRiskSimulation(
   for (let i = 0; i < simCount; i++) {
     const feeScaleFactor = sampleTriangular(rng, 0.12, 0.12, uncertaintyMultiplier);
     const freePatientsFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
-    const maxPatientsFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
     const partnersJoiningFactor = sampleTriangular(rng, 0.40, 0.40, uncertaintyMultiplier);
     const freeGrowthPctFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
     const ptVisitsFactor = sampleTriangular(rng, 0.40, 0.30, uncertaintyMultiplier);
@@ -59,7 +58,6 @@ export function runRiskSimulation(
       ...base,
       feeScale: base.feeScale * feeScaleFactor,
       freePatients: Math.max(0, base.freePatients * freePatientsFactor),
-      maxPatients: Math.max(10, base.maxPatients * maxPatientsFactor),
       partnersJoining: Math.max(0, base.partnersJoining * partnersJoiningFactor),
       freeGrowthPct: Math.max(0, base.freeGrowthPct * freeGrowthPctFactor),
       ptPerDay: Math.max(0.1, base.ptPerDay * ptVisitsFactor),

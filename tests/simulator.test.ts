@@ -9,6 +9,8 @@ import { calculateNurseCost, checkMonthlyWarnings, createEmptyActualMonth } from
 import { sanitizeInputs } from '../src/utils/storage.ts';
 import { formatRM } from '../src/utils/format.ts';
 import { monthAmounts, yearAmounts } from '../src/utils/profitAndLoss.ts';
+import { workings } from '../src/utils/workings.ts';
+import { directCosts } from '../src/utils/directCosts.ts';
 
 const B = BASE_INPUTS;
 const preset = (id: string) => PRESET_SCENARIOS.find((p) => p.id === id)!.inputs;
@@ -137,6 +139,46 @@ describe('Profit and loss', () => {
     expect(years.map((y) => y.name)).toEqual(['Before launch', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Total']);
     expect(years.slice(0, 6).reduce((a, y) => a + y.amounts.result, 0)).toBeCloseTo(r.fiveYearCash, 4);
     expect(years[6].amounts.result).toBeCloseTo(r.fiveYearCash, 4);
+  });
+});
+
+describe('Workings spreadsheet', () => {
+  it('counts patients, nurses and doctors the same as the simulation in every month', () => {
+    for (const p of PRESET_SCENARIOS) for (const more of [{}, { affiliates: false }, { freePatients: 15, freeGrowthPct: 5 }, { patientBudgetY5: 900000 }, { visitsPerPatient: 35 }, { visitsPerPatient: 1 }]) {
+      const s = { ...p.inputs, ...more }, r = simulate(s), w = workings(s, r);
+      for (let m = 1; m <= 60; m++) {
+        const a = w.patientRows[m - 1], b = w.nurseRows[m - 1], app = at(r, m);
+        expect(a.new).toBeCloseTo(app.newPatients, 8);
+        expect(a.active).toBeCloseTo(careRatio(s, r, m).patients, 8);
+        const mine = [b.new, b.ftEnd, b.ptEnd, b.docEnd, b.partnerEnd];
+        [app.newNurses, app.ft, app.pt, app.doctors, app.partners].forEach((x, i) => expect(mine[i]).toBeCloseTo(x, 8));
+      }
+    }
+  });
+});
+
+describe('Direct costs spreadsheet', () => {
+  it('adds up to the direct costs in the profit and loss in every month', () => {
+    for (const p of PRESET_SCENARIOS) for (const more of [{}, { bookingFee: 0 }, { bookingFee: 900 }, { subscription: 0 }, { bookingFeeOnTop: true }, { affiliates: false }, { commissionPerSubscriber: !p.inputs.commissionPerSubscriber }, { tier1From: 1, tier1Pay: 90, nursesPerPartner: 2 }, { basicSharePct: 80, advancedSharePct: 40 }]) {
+      const s = { ...p.inputs, ...more }, r = simulate(s), d = directCosts(s, r);
+      for (let m = 1; m <= 60; m++) {
+        const a = monthAmounts(s, r, at(r, m)), c = d.costRows[m - 1];
+        expect(c.payment + c.subFees).toBeCloseTo(a.payment, 6);
+        expect(c.refunds).toBeCloseTo(a.refunds, 6);
+        expect(c.messages + c.insurance).toBeCloseTo(a.messages, 6);
+        expect(c.commission).toBeCloseTo(a.commission, 6);
+        expect(c.total).toBeCloseTo(a.direct, 6);
+      }
+    }
+  });
+});
+
+describe('No limit on new patients', () => {
+  it('a bigger budget always brings more patients, and old saved limits are ignored', () => {
+    const big = { ...B, patientBudgetY5: 1200000 };
+    expect(at(simulate(big), 60).newPatients).toBe(10000);
+    const old = sanitizeInputs({ ...big, maxPatients: 200 });
+    expect(old).toEqual({ inputs: big, wasMigrated: false });
   });
 });
 
