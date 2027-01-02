@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only people with a confirmed email that the owner has added can see or save scenarios
+    function confirmed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me() { return request.auth.token.email.lower(); }
+    function team() { return get(/databases/$(database)/documents/team/main).data; }
+    function member() { return confirmed() && exists(/databases/$(database)/documents/team/main) && me() in team().emails; }
+    function owner() { return member() && me() == team().owner; }
+
+    match /team/main {
+      // Anyone confirmed may see that no team exists yet. The first person to start it becomes the owner
+      allow get: if confirmed() && (resource == null || me() in resource.data.emails);
+      allow create: if confirmed() && request.resource.data.keys().hasOnly(['owner', 'emails'])
+        && request.resource.data.owner == me() && request.resource.data.emails == [me()];
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emails'])
+        && request.resource.data.emails is list && request.resource.data.emails.size() <= 50
+        && resource.data.owner in request.resource.data.emails;
+    }
+
+    match /scenarios/{id} {
+      allow read: if member();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['name', 'note', 'inputs', 'metadata', 'by', 'uid', 'when'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.when == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500
+        && request.resource.data.by is string && request.resource.data.by.size() <= 200
+        && request.resource.data.inputs is map && request.resource.data.inputs.size() <= 150
+        && request.resource.data.metadata is map && request.resource.data.metadata.size() <= 150;
+      allow delete: if member() && (resource.data.uid == request.auth.uid || owner());
+    }
+  }
+}

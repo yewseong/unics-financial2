@@ -15,11 +15,13 @@ import { TopBar } from './components/layout/TopBar.tsx';
 import type { MenuItem } from './components/layout/TopBar.tsx';
 import { VariablePanel } from './components/layout/VariablePanel.tsx';
 import { UNCERTAINTY_LEVELS } from './components/RiskSimulation.tsx';
-import { ScenarioCompare } from './components/ScenarioCompare.tsx';
+import { AccountDialog } from './components/AccountDialog.tsx';
 import { ActualResultsTracker } from './components/ActualResultsTracker.tsx';
 import { DirectorReportModal } from './components/DirectorReportModal.tsx';
 import { PAGES } from './pages/pages.tsx';
 import { EngineTests } from './pages/EngineTests.tsx';
+import { SavedScenarios } from './pages/SavedScenarios.tsx';
+import { useTeam } from './team.ts';
 
 type View = PageId | 'saved' | 'actuals' | 'tests';
 const VIEWS: View[] = [...PAGES.map((p) => p.id), 'saved', 'actuals', 'tests'];
@@ -52,7 +54,9 @@ export default function App() {
   const [uncertaintyId, setUncertaintyId] = useState('informed');
   const [risk, setRisk] = useState<RiskResult | null>(null);
   const [baseRisk, setBaseRisk] = useState<RiskResult | null>(null);
+  const [account, setAccount] = useState(false);
   const lastEdit = useRef(0);
+  const team = useTeam();
 
   const result = useMemo(() => simulate(inputs), [inputs]);
   const level = UNCERTAINTY_LEVELS.find((l) => l.id === uncertaintyId) ?? UNCERTAINTY_LEVELS[1];
@@ -112,11 +116,11 @@ export default function App() {
     else if (item === 'theme') { saveStoredTheme(dark ? 'light' : 'dark'); setDark(!dark); }
     else go(item);
   };
-  const loadScenario = (s: SavedScenario) => {
+  const loadScenario = (s: Pick<SavedScenario, 'inputs' | 'metadata'> & { actuals?: ActualMonthData[] }) => {
     const clean = sanitizeInputs(s.inputs);
     if (clean.wasMigrated) setNotice(true);
     change(clean.inputs);
-    if (s.metadata) updateMetadata(s.metadata);
+    if (s.metadata && Object.keys(s.metadata).length) updateMetadata(s.metadata);
     if (s.actuals) updateActuals(s.actuals);
     go('drivers');
   };
@@ -127,7 +131,8 @@ export default function App() {
     <div className="ps">
       {notice && <div className="note"><span>{MIGRATION_NOTICE_MESSAGE}</span><button type="button" className="more" onClick={() => setNotice(false)}>Close</button></div>}
       <TopBar page={page?.id ?? null} onPage={go} presetId={presetId} onPreset={(id) => change(PRESET_SCENARIOS.find((p) => p.id === id)!.inputs)}
-        onUndo={undo} canUndo={history.length > 0} dark={dark} onMenu={menu} />
+        onUndo={undo} canUndo={history.length > 0} dark={dark} onMenu={menu}
+        account={team.user ? team.user.displayName || team.user.email || 'Account' : 'Sign in'} onAccount={() => setAccount(true)} />
       {page ? (
         <div className="ly">
           <VariablePanel page={page.id} title={page.panel} inputs={inputs} onEdit={edit} metadata={metadata} onMetadata={updateMetadata} />
@@ -140,15 +145,14 @@ export default function App() {
         <main className="mn">
           <button type="button" className="more" onClick={() => go('drivers')}>Back to the simulator</button>
           {view === 'saved' && (
-            <ScenarioCompare currentInputs={inputs} savedScenarios={scenarios} onLoadScenario={loadScenario}
-              onDeleteScenario={(id) => updateScenarios(scenarios.filter((s) => s.id !== id))}
-              onSaveScenario={(title) => updateScenarios([{ id: `sc_${Date.now()}`, name: title, timestamp: Date.now(), inputs, metadata, actuals }, ...scenarios])} />
+            <SavedScenarios inputs={inputs} metadata={metadata} team={team} onAccount={() => setAccount(true)} device={scenarios} onDevice={updateScenarios} onLoad={loadScenario} />
           )}
           {view === 'actuals' && <ActualResultsTracker inputs={inputs} result={result} actuals={actuals} onUpdateActuals={updateActuals} />}
           {view === 'tests' && <EngineTests />}
         </main>
       )}
       {pdf && <DirectorReportModal inputs={inputs} result={result} metadata={metadata} scenarioName={name} riskData={risk} uncertaintyLabel={level.label} onClose={() => setPdf(false)} />}
+      {account && <AccountDialog team={team} onClose={() => setAccount(false)} />}
     </div>
   );
 }

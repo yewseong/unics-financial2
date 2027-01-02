@@ -13,10 +13,12 @@ interface Props {
   canUndo: boolean;
   dark: boolean;
   onMenu: (item: MenuItem) => void;
+  account: string; // "Sign in", or the person's name
+  onAccount: () => void;
 }
 const ORDER = ['cautious', 'base', 'ambitious'];
 
-export const TopBar: React.FC<Props> = ({ page, onPage, presetId, onPreset, onUndo, canUndo, dark, onMenu }) => {
+export const TopBar: React.FC<Props> = ({ page, onPage, presetId, onPreset, onUndo, canUndo, dark, onMenu, account, onAccount }) => {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -27,7 +29,7 @@ export const TopBar: React.FC<Props> = ({ page, onPage, presetId, onPreset, onUn
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
   }, []);
-  const items: [MenuItem, string][] = [['saved', 'Saved scenarios'], ['actuals', 'Actual results'], ['excel', 'Download Excel'], ['pdf', 'PDF report'], ['tests', 'Engine tests'], ['theme', dark ? 'Light mode' : 'Dark mode']];
+  const items: [MenuItem, string][] = [['actuals', 'Actual results'], ['excel', 'Download Excel'], ['pdf', 'PDF report'], ['tests', 'Engine tests'], ['theme', dark ? 'Light mode' : 'Dark mode']];
   return (
     <div className="hd">
       <div className="hr">
@@ -41,6 +43,8 @@ export const TopBar: React.FC<Props> = ({ page, onPage, presetId, onPreset, onUn
           ))}
           {presetId === 'custom' && <button type="button" aria-pressed="true">Your own</button>}
           <button type="button" onClick={onUndo} disabled={!canUndo}>Undo</button>
+          <button type="button" onClick={() => onMenu('saved')}>Saved</button>
+          <button type="button" className="who" onClick={onAccount}>{account}</button>
           <div className="menu" ref={menu}>
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>More</button>
             {open && <div>{items.map(([id, label]) => <button key={id} type="button" onClick={() => { setOpen(false); onMenu(id); }}>{label}</button>)}</div>}

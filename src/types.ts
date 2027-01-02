@@ -14,6 +14,7 @@ export type ScenarioPreset = {
 export type SavedScenario = {
   id: string;
   name: string;
+  note?: string;
   timestamp: number;
   inputs: Inputs;
   metadata?: AssumptionsMetadataMap;

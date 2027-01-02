@@ -17,9 +17,15 @@ Shows the directors of UNICSMED which revenue and cost drivers decide whether th
 - Each provider's capacity = patients a day x days worked a month.
 - Partners earn a fixed amount a month from the subscriptions of the people they referred: for each active subscriber, or one sum for the tier. The amount depends on how many they have: Tier 1 from 5, Tier 2 from 21, Tier 3 from 51. Below 5 they earn nothing. It can never be more than the subscription.
 
+## Accounts and saved scenarios
+
+- Anyone with the link can use the simulator. Signing in is needed only to save scenarios for the team.
+- The first person to start the team becomes its owner. Only people whose email the owner adds can see or save shared scenarios. `firestore.rules` enforces this.
+
 ## Files
 
 - `src/engine.ts`: the whole calculation
 - `src/constants/presets.ts`: the inputs, their limits and the three scenarios
 - `src/pages`: the nine pages
 - `tests`: run with `npm test`
+- `src/team.ts`: sign-in and shared scenarios, using Firebase

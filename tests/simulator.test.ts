@@ -3,7 +3,7 @@ import { partnerCommission, partnerPay, peopleWon, simulate, visitEconomics } fr
 import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA, INPUT_CATEGORIES, PRESET_SCENARIOS } from '../src/constants/presets.ts';
 import { PAGE_INPUTS } from '../src/constants/pageInputs.ts';
 import { compareDrivers, moneyRunsOut } from '../src/utils/driverComparison.ts';
-import { at, bookingFeeNeeded, capacity, patientSplit, payouts, total, visitMargin } from '../src/utils/pageFigures.ts';
+import { at, bookingFeeNeeded, capacity, careRatio, patientSplit, payouts, total, visitMargin } from '../src/utils/pageFigures.ts';
 import { checkViabilityTests } from '../src/utils/viability.ts';
 import { calculateNurseCost, checkMonthlyWarnings, createEmptyActualMonth } from '../src/utils/actuals.ts';
 import { sanitizeInputs } from '../src/utils/storage.ts';
@@ -54,6 +54,13 @@ describe('Recruitment, capacity and subscriptions', () => {
   });
   it('capacity is patients a day times days a month', () => {
     expect(capacity(B, simulate(B)).map((c) => c.perDay * c.days)).toEqual([88, 16, 10]);
+  });
+  it('nurse to patient ratio counts doctors, and patients until their last visit', () => {
+    const s = { ...B, visitsPerPatient: 12, visitsPerMonth: 6 }, r = simulate(s), m = at(r, 12), c = careRatio(s, r, 12);
+    expect(c.people).toBeCloseTo(m.ft + m.pt + m.doctors, 6);
+    expect(c.patients).toBe(at(r, 11).newPatients + m.newPatients); // two months of care
+    expect(c.each).toBeCloseTo(c.patients / c.people, 6);
+    expect(careRatio(B, simulate(B), 12).text).toBe('1 : 1.4');
   });
   it('every active nurse and doctor pays the subscription', () => {
     const m = at(simulate(B), 24);

@@ -6,7 +6,7 @@ import type { PageId } from '../constants/pageInputs.ts';
 import { BASE_INPUTS } from '../constants/presets.ts';
 import { compareDrivers, moneyRunsOut } from '../utils/driverComparison.ts';
 import { checkViabilityTests } from '../utils/viability.ts';
-import { at, bookingFeeNeeded, capacity, monthlyAverage, patientSplit, payouts, runningCosts, total, visitMargin, yearTotal, YEARS } from '../utils/pageFigures.ts';
+import { at, bookingFeeNeeded, capacity, careRatio, monthlyAverage, patientSplit, payouts, runningCosts, total, visitMargin, yearTotal, YEARS } from '../utils/pageFigures.ts';
 import type { Result } from '../utils/pageFigures.ts';
 import { MilestonesTable } from '../components/MilestonesTable.tsx';
 import { ProviderWorkTable } from '../components/ProviderWorkTable.tsx';
@@ -73,7 +73,11 @@ const Drivers: React.FC<PageProps> = ({ inputs, name }) => {
         <Stat label="Lasting monthly profit" value={profit(be)} base={profit(base.breakEvenMonth)} bad={be === null} />
         <Stat label="Funding needed" value={rm(scenario.fundingNeeded)} base={rm(base.fundingNeeded)} bad={scenario.fundingNeeded > inputs.funding} />
         <Stat label="Cash after 5 years" value={rm(scenario.fiveYearCash)} base={rm(base.fiveYearCash)} bad={scenario.fiveYearCash < 0} />
+        <Stat label="Nurse to patient ratio, month 12" value={careRatio(inputs, scenario, 12).text} base={careRatio(B, base, 12).text} />
       </div>
+      <Box title="Patients for each nurse or doctor">
+        <Pairs rows={YEARS.map((y): PairRow => [`Month ${12 * y}`, careRatio(B, base, 12 * y).each, careRatio(inputs, scenario, 12 * y).each])} format={(n) => `1 : ${n.toFixed(1)}`} />
+      </Box>
       <div className="two">
         <Box title="Revenue drivers">{card('revenue')}</Box>
         <Box title="Cost drivers">{card('cost')}</Box>

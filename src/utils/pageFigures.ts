@@ -55,3 +55,12 @@ export function capacity(s: Inputs, r: Result) {
     { name: 'Doctor', perDay: s.docPerDay, days: s.docDays, booked: m.docBooked },
   ];
 }
+
+// Nurses and doctors against patients under care in one month. A patient is under care from the first visit to the last
+export function careRatio(s: Inputs, r: Result, m: number) {
+  const row = at(r, m), people = row.ft + row.pt + row.doctors;
+  const months = Math.ceil(Math.max(1, s.visitsPerPatient) / Math.max(1, s.visitsPerMonth));
+  const patients = total(r, 'newPatients', Math.max(1, m - months + 1), m);
+  const each = people > 0 ? patients / people : 0;
+  return { people, patients, each, text: `1 : ${each.toFixed(1)}` };
+}

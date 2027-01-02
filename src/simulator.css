@@ -103,3 +103,30 @@
   .ps .mn { padding-top: 22px; }
   .ps .bx { padding: 16px; }
 }
+/* Accounts and saved scenarios */
+.ps .pick .who { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps .acc { width: min(440px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; margin: auto; padding: 22px; border: 0; border-radius: 10px; background: var(--card); color: var(--ink); }
+.ps .acc::backdrop { background: rgb(9 24 43 / .6); }
+.ps .acc > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.ps .acc h2 { font-size: 22px; font-weight: 700; }
+.ps .acc h3 { font-weight: 600; margin-top: 8px; }
+.ps .acc p { margin-bottom: 12px; overflow-wrap: anywhere; }
+.ps .acc .or { text-align: center; color: var(--mut); font-size: 14px; margin: 14px 0 6px; }
+.ps .wide { width: 100%; }
+.ps .btn:disabled { opacity: .55; cursor: default; }
+.ps .acc label, .ps .save label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+.ps .acc label input, .ps .save label input, .ps .save label textarea { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 8px 12px; font-size: 16px; font-weight: 400; border: 1px solid var(--mut); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.ps .row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.ps .inl { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.ps .inl label { flex: 1; margin: 0; }
+.ps .ppl li { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-top: 1px solid var(--line); overflow-wrap: anywhere; gap: 12px; }
+.ps .says { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: var(--pan); }
+.ps .ask { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.ps .sc1 > p { margin-bottom: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+.ps .sc1 .need b { font-size: 19px; }
+.ps .sc1 .row { justify-content: flex-start; }
+.ps .tick { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.ps .tick input { width: 20px; height: 20px; accent-color: #3F72AF; }
+.ps .tt.side td:first-child { min-width: 200px; }
+.ps .tt.pay.side tbody tr td:last-child { font-weight: 400; }
+.ps .tt.pay.side tbody tr td.dif { font-weight: 700; }
