@@ -1,431 +1,154 @@
-/** * @license * SPDX-License-Identifier: Apache-2.0 */import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import './simulator.css';
 import type { Inputs } from './engine.ts';
 import { simulate } from './engine.ts';
-import { BASE_INPUTS, PRESET_SCENARIOS, DEFAULT_ASSUMPTIONS_METADATA } from './constants/presets.ts';
+import type { ActualMonthData, AssumptionsMetadataMap, RiskResult, SavedScenario } from './types.ts';
 import type { PageId } from './constants/pageInputs.ts';
+import { BASE_INPUTS, PRESET_SCENARIOS } from './constants/presets.ts';
 import {
-  SavedScenario,
-  AssumptionsMetadataMap,
-  ActualMonthData,
-  RiskResult,
-} from './types.ts';
-import {
-  loadStoredInputs,
-  saveStoredInputs,
-  loadStoredScenarios,
-  saveStoredScenarios,
-  loadStoredTheme,
-  saveStoredTheme,
-  loadStoredAssumptionsMetadata,
-  saveStoredAssumptionsMetadata,
-  loadStoredActuals,
-  saveStoredActuals,
-  sanitizeInputs,
-  MIGRATION_NOTICE_MESSAGE,
+  hasStoredInputs, loadStoredActuals, loadStoredAssumptionsMetadata, loadStoredInputs, loadStoredScenarios, loadStoredTheme, MIGRATION_NOTICE_MESSAGE,
+  sanitizeInputs, saveStoredActuals, saveStoredAssumptionsMetadata, saveStoredInputs, saveStoredScenarios, saveStoredTheme,
 } from './utils/storage.ts';
 import { exportSimulatorToExcel } from './utils/excelExport.ts';
 import { runRiskSimulation } from './utils/risk.ts';
 import { TopBar } from './components/layout/TopBar.tsx';
-import { PageTabs } from './components/layout/PageTabs.tsx';
+import type { MenuItem } from './components/layout/TopBar.tsx';
 import { VariablePanel } from './components/layout/VariablePanel.tsx';
-import { ProfitDriversPage } from './pages/ProfitDriversPage.tsx';
-import { PricePage } from './pages/PricePage.tsx';
-import { PatientsPage } from './pages/PatientsPage.tsx';
-import { NursesPage } from './pages/NursesPage.tsx';
-import { CostsPage } from './pages/CostsPage.tsx';
-import { CashPage } from './pages/CashPage.tsx';
-import { VerdictPage } from './pages/VerdictPage.tsx';
-import { ViabilityTests } from './components/ViabilityTests.tsx';
 import { UNCERTAINTY_LEVELS } from './components/RiskSimulation.tsx';
 import { ScenarioCompare } from './components/ScenarioCompare.tsx';
 import { ActualResultsTracker } from './components/ActualResultsTracker.tsx';
 import { DirectorReportModal } from './components/DirectorReportModal.tsx';
+import { PAGES } from './pages/pages.tsx';
+import { EngineTests } from './pages/EngineTests.tsx';
+
+type View = PageId | 'saved' | 'actuals' | 'tests';
+const VIEWS: View[] = [...PAGES.map((p) => p.id), 'saved', 'actuals', 'tests'];
+const viewFromAddress = (): View => VIEWS.find((v) => `#${v}` === window.location.hash) ?? 'drivers';
+
+const same = (a: Inputs, b: Inputs) => (Object.keys(BASE_INPUTS) as (keyof Inputs)[]).every((k) => a[k] === b[k]);
+const presetOf = (s: Inputs) => PRESET_SCENARIOS.find((p) => same(p.inputs, s))?.id ?? 'custom';
+const FIRST = PRESET_SCENARIOS.find((p) => p.id === 'ambitious')!.inputs;
+const BASE_RESULT = simulate(BASE_INPUTS);
+
+// Saved work from this browser, read once. A first visit starts on the Ambitious case, which shows what profit takes
+function readSaved() {
+  const stored = hasStoredInputs() ? loadStoredInputs() : { inputs: FIRST, wasMigrated: false };
+  if (stored.wasMigrated) saveStoredInputs(stored.inputs); // show the notice once
+  const scenarios = loadStoredScenarios();
+  return { inputs: stored.inputs, scenarios: scenarios.scenarios, migrated: stored.wasMigrated || scenarios.wasAnyMigrated };
+}
 
 export default function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [inputs, setInputs] = useState<Inputs>(PRESET_SCENARIOS.find((p) => p.id === 'cautious')?.inputs || BASE_INPUTS);
-  const [metadata, setMetadata] = useState<AssumptionsMetadataMap>(DEFAULT_ASSUMPTIONS_METADATA);
-  const [actuals, setActuals] = useState<ActualMonthData[]>([]);
+  const [saved] = useState(readSaved);
+  const [inputs, setInputs] = useState<Inputs>(saved.inputs);
   const [history, setHistory] = useState<Inputs[]>([]);
-  const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>([]);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('cautious');
-  const [activePage, setActivePage] = useState<PageId>('drivers');
-  const [currentView, setCurrentView] = useState<'main' | 'saved' | 'actuals' | 'tests' | 'pdf'>('main');
-  const [isMobileVariablesOpen, setIsMobileVariablesOpen] = useState(false);
-  const [migrationNotice, setMigrationNotice] = useState<string | null>(null);
-
-  // Uncertainty level state for risk simulation
-  const [uncertaintyId, setUncertaintyId] = useState<string>('informed');
-  const activeUncertainty = UNCERTAINTY_LEVELS.find((l) => l.id === uncertaintyId) || UNCERTAINTY_LEVELS[1];
-  const [riskData, setRiskData] = useState<RiskResult | null>(null);
-  const workerRef = useRef<Worker | null>(null);
-  const workerReqIdRef = useRef<number>(0);
-
-  // Initialize Web Worker
-  useEffect(() => {
-    try {
-      workerRef.current = new Worker(new URL('./workers/risk.worker.ts', import.meta.url), {
-        type: 'module',
-      });
-      workerRef.current.onmessage = (e: MessageEvent<{ id: number; result?: RiskResult; error?: string }>) => {
-        if (e.data.id === workerReqIdRef.current && e.data.result) {
-          setRiskData(e.data.result);
-        }
-      };
-    } catch (err) {
-      console.warn('Worker initialization fallback to main thread:', err);
-    }
-    return () => {
-      workerRef.current?.terminate();
-    };
-  }, []);
-
-  // Debounced risk simulation trigger when verdict or PDF report or main simulation runs
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const multiplier = activeUncertainty.multiplier;
-      const reqId = ++workerReqIdRef.current;
-      if (workerRef.current) {
-        workerRef.current.postMessage({ id: reqId, inputs, multiplier, count: 2000 });
-      } else {
-        try {
-          const res = runRiskSimulation(inputs, multiplier, 2000);
-          setRiskData(res);
-        } catch {
-          // Keep current risk data
-        }
-      }
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [inputs, activeUncertainty.multiplier]);
-
-  // Initialize from localStorage on mount and hash routing
-  useEffect(() => {
-    const savedTheme = loadStoredTheme();
-    setTheme(savedTheme);
-    if (savedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-
-    const { inputs: storedInputs, wasMigrated: inputsMigrated } = loadStoredInputs();
-    if (storedInputs && Object.keys(storedInputs).length > 0) {
-      setInputs(storedInputs);
-      const matched = PRESET_SCENARIOS.find((p) => JSON.stringify(p.inputs) === JSON.stringify(storedInputs));
-      setSelectedPresetId(matched ? matched.id : 'custom');
-    }
-
-    const storedMetadata = loadStoredAssumptionsMetadata();
-    setMetadata(storedMetadata);
-    const storedActuals = loadStoredActuals();
-    setActuals(storedActuals);
-    const { scenarios: storedScenarios, wasAnyMigrated: scenariosMigrated } = loadStoredScenarios();
-    setSavedScenarios(storedScenarios);
-
-    if (inputsMigrated || scenariosMigrated) {
-      setMigrationNotice(MIGRATION_NOTICE_MESSAGE);
-    }
-
-    // Handle initial hash
-    const handleHash = () => {
-      const hash = window.location.hash.replace('#', '');
-      if (hash === 'saved') {
-        setCurrentView('saved');
-      } else if (hash === 'actuals') {
-        setCurrentView('actuals');
-      } else if (hash === 'tests') {
-        setCurrentView('tests');
-      } else if (['drivers', 'price', 'patients', 'nurses', 'costs', 'cash', 'verdict'].includes(hash)) {
-        setActivePage(hash as PageId);
-        setCurrentView('main');
-      }
-    };
-
-    handleHash();
-    window.addEventListener('hashchange', handleHash);
-    return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
-
-  const handleToggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    saveStoredTheme(nextTheme);
-    if (nextTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  };
+  const [scenarios, setScenarios] = useState<SavedScenario[]>(saved.scenarios);
+  const [metadata, setMetadata] = useState<AssumptionsMetadataMap>(loadStoredAssumptionsMetadata);
+  const [actuals, setActuals] = useState<ActualMonthData[]>(loadStoredActuals);
+  const [dark, setDark] = useState(() => loadStoredTheme() === 'dark');
+  const [notice, setNotice] = useState(saved.migrated);
+  const [view, setView] = useState<View>(viewFromAddress);
+  const [pdf, setPdf] = useState(false);
+  const [uncertaintyId, setUncertaintyId] = useState('informed');
+  const [risk, setRisk] = useState<RiskResult | null>(null);
+  const [baseRisk, setBaseRisk] = useState<RiskResult | null>(null);
+  const lastEdit = useRef(0);
 
   const result = useMemo(() => simulate(inputs), [inputs]);
+  const level = UNCERTAINTY_LEVELS.find((l) => l.id === uncertaintyId) ?? UNCERTAINTY_LEVELS[1];
+  const presetId = presetOf(inputs);
+  const presetName = PRESET_SCENARIOS.find((p) => p.id === presetId)?.name;
+  const name = presetId === 'custom' ? 'Your scenario' : presetId === 'base' ? 'Base case' : `${presetName} case`;
 
-  const handleSetInputs = (newInputs: Inputs) => {
-    setHistory((prev) => [...prev.slice(-20), inputs]);
-    setInputs(newInputs);
-    saveStoredInputs(newInputs);
-    const matched = PRESET_SCENARIOS.find((p) => JSON.stringify(p.inputs) === JSON.stringify(newInputs));
-    setSelectedPresetId(matched ? matched.id : 'custom');
+  useEffect(() => { document.documentElement.classList.toggle('dark', dark); }, [dark]);
+  useEffect(() => {
+    const follow = () => { setView(viewFromAddress()); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+
+  // The risk simulation runs in the background, and only while its result is on screen
+  const needRisk = view === 'verdict' || pdf;
+  useEffect(() => { setRisk(null); }, [inputs, level]);
+  useEffect(() => { setBaseRisk(null); }, [level]);
+  useEffect(() => {
+    if (!needRisk) return;
+    let worker: Worker | null = null;
+    const timer = setTimeout(() => {
+      worker = new Worker(new URL('./workers/risk.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<{ id: number; result?: RiskResult }>) => {
+        if (e.data.result) (e.data.id === 1 ? setRisk : setBaseRisk)(e.data.result);
+      };
+      worker.postMessage({ id: 1, inputs, multiplier: level.multiplier, count: 2000 });
+      worker.postMessage({ id: 2, inputs: BASE_INPUTS, multiplier: level.multiplier, count: 2000 });
+    }, 150);
+    return () => { clearTimeout(timer); worker?.terminate(); };
+  }, [needRisk, inputs, level]);
+
+  const change = (next: Inputs, undoable = true) => {
+    if (undoable) setHistory((h) => [...h.slice(-49), inputs]);
+    setInputs(next);
+    saveStoredInputs(next);
   };
-
-  const handleSelectPreset = (presetId: string) => {
-    const preset = PRESET_SCENARIOS.find((p) => p.id === presetId);
-    if (!preset) return;
-    setHistory((prev) => [...prev.slice(-20), inputs]);
-    setInputs(preset.inputs);
-    saveStoredInputs(preset.inputs);
-    setSelectedPresetId(preset.id);
+  // One slider drag has one editId, so one Undo reverses all of it
+  const edit = (next: Inputs, editId: number) => {
+    change(next, editId !== lastEdit.current);
+    lastEdit.current = editId;
   };
-
-  const handleUndo = () => {
-    if (history.length === 0) return;
-    const prev = history[history.length - 1];
+  const undo = () => {
+    if (!history.length) return;
+    change(history[history.length - 1], false);
     setHistory((h) => h.slice(0, -1));
-    setInputs(prev);
-    saveStoredInputs(prev);
-    const matched = PRESET_SCENARIOS.find((p) => JSON.stringify(p.inputs) === JSON.stringify(prev));
-    setSelectedPresetId(matched ? matched.id : 'custom');
+    lastEdit.current = 0;
+  };
+  const go = (v: View) => { window.location.hash = v; };
+  const updateMetadata = (m: AssumptionsMetadataMap) => { setMetadata(m); saveStoredAssumptionsMetadata(m); };
+  const updateActuals = (a: ActualMonthData[]) => { setActuals(a); saveStoredActuals(a); };
+  const updateScenarios = (s: SavedScenario[]) => { setScenarios(s); saveStoredScenarios(s); };
+
+  const menu = (item: MenuItem) => {
+    if (item === 'excel') exportSimulatorToExcel(inputs, result, metadata, name, risk ?? runRiskSimulation(inputs, level.multiplier, 2000), level.label);
+    else if (item === 'pdf') setPdf(true);
+    else if (item === 'theme') { saveStoredTheme(dark ? 'light' : 'dark'); setDark(!dark); }
+    else go(item);
+  };
+  const loadScenario = (s: SavedScenario) => {
+    const clean = sanitizeInputs(s.inputs);
+    if (clean.wasMigrated) setNotice(true);
+    change(clean.inputs);
+    if (s.metadata) updateMetadata(s.metadata);
+    if (s.actuals) updateActuals(s.actuals);
+    go('drivers');
   };
 
-  const handleOpenView = (view: 'saved' | 'actuals' | 'excel' | 'pdf' | 'tests' | 'main') => {
-    if (view === 'excel') {
-      exportSimulatorToExcel(inputs, result, metadata, scenarioName, riskData, activeUncertainty.label);
-      return;
-    }
-    if (view === 'pdf') {
-      setCurrentView('pdf');
-      return;
-    }
-    if (view === 'main') {
-      setCurrentView('main');
-      window.location.hash = `#${activePage}`;
-      return;
-    }
-    setCurrentView(view);
-    window.location.hash = `#${view}`;
-  };
-
-  const handleSetActivePage = (page: PageId) => {
-    setActivePage(page);
-    setCurrentView('main');
-    window.location.hash = `#${page}`;
-  };
-
-  // Scenario handlers
-  const handleSaveScenario = (name: string) => {
-    const newSc: SavedScenario = {
-      id: `sc_${Date.now()}`,
-      name,
-      timestamp: Date.now(),
-      inputs: { ...inputs },
-      metadata: { ...metadata },
-      actuals: [...actuals],
-    };
-    const updated = [newSc, ...savedScenarios];
-    setSavedScenarios(updated);
-    saveStoredScenarios(updated);
-  };
-
-  const handleDeleteScenario = (id: string) => {
-    const updated = savedScenarios.filter((s) => s.id !== id);
-    setSavedScenarios(updated);
-    saveStoredScenarios(updated);
-  };
-
-  const handleLoadScenario = (scenario: SavedScenario) => {
-    const { inputs: cleanInputs, wasMigrated } = sanitizeInputs(scenario.inputs);
-    if (wasMigrated) {
-      setMigrationNotice(MIGRATION_NOTICE_MESSAGE);
-    }
-    setHistory((prev) => [...prev.slice(-20), inputs]);
-    setInputs(cleanInputs);
-    saveStoredInputs(cleanInputs);
-    if (scenario.metadata) {
-      setMetadata(scenario.metadata);
-      saveStoredAssumptionsMetadata(scenario.metadata);
-    }
-    if (scenario.actuals) {
-      setActuals(scenario.actuals);
-      saveStoredActuals(scenario.actuals);
-    }
-    const matched = PRESET_SCENARIOS.find((p) => JSON.stringify(p.inputs) === JSON.stringify(cleanInputs));
-    setSelectedPresetId(matched ? matched.id : 'custom');
-    setCurrentView('main');
-  };
-
-  const activePresetObj = PRESET_SCENARIOS.find((p) => p.id === selectedPresetId);
-  const scenarioName = activePresetObj ? activePresetObj.name : 'Custom Scenario';
-
+  const index = PAGES.findIndex((p) => p.id === view);
+  const page = PAGES[index], next = PAGES[index + 1];
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
-      {migrationNotice && (
-        <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-between z-50">
-          <span>{migrationNotice}</span>
-          <button onClick={() => setMigrationNotice(null)} className="font-bold px-2 py-0.5 bg-amber-600 text-white rounded">✕</button>
+    <div className="ps">
+      {notice && <div className="note"><span>{MIGRATION_NOTICE_MESSAGE}</span><button type="button" className="more" onClick={() => setNotice(false)}>Close</button></div>}
+      <TopBar page={page?.id ?? null} onPage={go} presetId={presetId} onPreset={(id) => change(PRESET_SCENARIOS.find((p) => p.id === id)!.inputs)}
+        onUndo={undo} canUndo={history.length > 0} dark={dark} onMenu={menu} />
+      {page ? (
+        <div className="ly">
+          <VariablePanel page={page.id} title={page.panel} inputs={inputs} onEdit={edit} metadata={metadata} onMetadata={updateMetadata} />
+          <main className="mn">
+            <page.Page inputs={inputs} base={BASE_RESULT} scenario={result} name={name} risk={risk} baseRisk={baseRisk} uncertaintyId={uncertaintyId} onUncertainty={setUncertaintyId} />
+            {next && <button type="button" className="btn" onClick={() => go(next.id)}>Next: {next.tab}</button>}
+          </main>
         </div>
-      )}
-
-      <TopBar
-        inputs={inputs}
-        setInputs={handleSetInputs}
-        currentPreset={selectedPresetId}
-        onSelectPreset={handleSelectPreset}
-        onUndo={handleUndo}
-        canUndo={history.length > 0}
-        darkMode={theme === 'dark'}
-        setDarkMode={handleToggleTheme}
-        onOpenView={handleOpenView}
-        currentView={currentView}
-      />
-
-      {currentView === 'saved' && (
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-2xl font-bold">Saved scenarios</h2>
-            <button
-              onClick={() => handleOpenView('main')}
-              className="px-4 py-2 bg-[#3F72AF] text-white rounded-lg text-sm font-semibold"
-            >
-              ← Back to simulator
-            </button>
-          </div>
-          <ScenarioCompare
-            savedScenarios={savedScenarios}
-            currentInputs={inputs}
-            onSaveScenario={handleSaveScenario}
-            onLoadScenario={handleLoadScenario}
-            onDeleteScenario={handleDeleteScenario}
-          />
+      ) : (
+        <main className="mn">
+          <button type="button" className="more" onClick={() => go('drivers')}>Back to the simulator</button>
+          {view === 'saved' && (
+            <ScenarioCompare currentInputs={inputs} savedScenarios={scenarios} onLoadScenario={loadScenario}
+              onDeleteScenario={(id) => updateScenarios(scenarios.filter((s) => s.id !== id))}
+              onSaveScenario={(title) => updateScenarios([{ id: `sc_${Date.now()}`, name: title, timestamp: Date.now(), inputs, metadata, actuals }, ...scenarios])} />
+          )}
+          {view === 'actuals' && <ActualResultsTracker inputs={inputs} result={result} actuals={actuals} onUpdateActuals={updateActuals} />}
+          {view === 'tests' && <EngineTests />}
         </main>
       )}
-
-      {currentView === 'actuals' && (
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-2xl font-bold">Actual results tracker</h2>
-            <button
-              onClick={() => handleOpenView('main')}
-              className="px-4 py-2 bg-[#3F72AF] text-white rounded-lg text-sm font-semibold"
-            >
-              ← Back to simulator
-            </button>
-          </div>
-          <ActualResultsTracker
-            inputs={inputs}
-            result={result}
-            actuals={actuals}
-            onUpdateActuals={(upd) => {
-              setActuals(upd);
-              saveStoredActuals(upd);
-            }}
-          />
-        </main>
-      )}
-
-      {currentView === 'tests' && (
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-2xl font-bold">Engine viability tests</h2>
-            <button
-              onClick={() => handleOpenView('main')}
-              className="px-4 py-2 bg-[#3F72AF] text-white rounded-lg text-sm font-semibold"
-            >
-              ← Back to simulator
-            </button>
-          </div>
-          <ViabilityTests inputs={inputs} result={result} />
-        </main>
-      )}
-
-      {currentView === 'main' && (
-        <>
-          <PageTabs activePage={activePage} setActivePage={handleSetActivePage} />
-
-          <div className="flex-1 flex relative">
-            <VariablePanel
-              activePage={activePage}
-              inputs={inputs}
-              setInputs={handleSetInputs}
-              metadata={metadata}
-              setMetadata={setMetadata}
-              isOpenMobile={isMobileVariablesOpen}
-              setIsOpenMobile={setIsMobileVariablesOpen}
-            />
-
-            <main className="flex-1 overflow-y-auto p-4 sm:p-8">
-              {activePage === 'drivers' && (
-                <ProfitDriversPage
-                  inputs={inputs}
-                  currentPreset={selectedPresetId}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-
-              {activePage === 'price' && (
-                <PricePage
-                  inputs={inputs}
-                  onNavigate={handleSetActivePage}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-
-              {activePage === 'patients' && (
-                <PatientsPage
-                  inputs={inputs}
-                  onNavigate={handleSetActivePage}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-
-              {activePage === 'nurses' && (
-                <NursesPage
-                  inputs={inputs}
-                  onNavigate={handleSetActivePage}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-
-              {activePage === 'costs' && (
-                <CostsPage
-                  inputs={inputs}
-                  onNavigate={handleSetActivePage}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-
-              {activePage === 'cash' && (
-                <CashPage
-                  inputs={inputs}
-                  onNavigate={handleSetActivePage}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-
-              {activePage === 'verdict' && (
-                <VerdictPage
-                  inputs={inputs}
-                  riskData={riskData}
-                  uncertaintyId={uncertaintyId}
-                  setUncertaintyId={setUncertaintyId}
-                  onOpenMobileVariables={() => setIsMobileVariablesOpen(true)}
-                />
-              )}
-            </main>
-          </div>
-        </>
-      )}
-
-      {currentView === 'pdf' && (
-        <DirectorReportModal
-          inputs={inputs}
-          result={result}
-          metadata={metadata}
-          scenarioName={scenarioName}
-          riskData={riskData}
-          uncertaintyLabel={activeUncertainty.label}
-          onClose={() => setCurrentView('main')}
-        />
-      )}
+      {pdf && <DirectorReportModal inputs={inputs} result={result} metadata={metadata} scenarioName={name} riskData={risk} uncertaintyLabel={level.label} onClose={() => setPdf(false)} />}
     </div>
   );
 }

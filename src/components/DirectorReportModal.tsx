@@ -96,8 +96,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
     { key: 'basicFee' as keyof Inputs, name: 'Basic visit fee', val: formatRM(inputs.basicFee) },
     { key: 'advancedFee' as keyof Inputs, name: 'Advanced visit fee', val: formatRM(inputs.advancedFee) },
     { key: 'doctorFee' as keyof Inputs, name: 'Doctor visit fee', val: formatRM(inputs.doctorFee) },
-    { key: 'adminChargePct' as keyof Inputs, name: 'UNICSMED admin charge', val: `${inputs.adminChargePct}%` },
+    { key: 'adminChargePct' as keyof Inputs, name: 'Admin charge, share of booking fee', val: `${inputs.adminChargePct}%` },
     { key: 'bookingFee' as keyof Inputs, name: 'Platform booking fee', val: formatRM(inputs.bookingFee) },
+    { key: 'subscription' as keyof Inputs, name: 'Monthly subscription per provider', val: formatRM(inputs.subscription) },
     { key: 'visitsPerPatient' as keyof Inputs, name: 'Average visits per patient', val: `${inputs.visitsPerPatient} visits` },
     { key: 'patientCost' as keyof Inputs, name: 'Cost per new patient', val: formatRM(inputs.patientCost) },
     {
@@ -107,9 +108,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
     },
     { key: 'nurseCost' as keyof Inputs, name: 'Cost per new nurse', val: formatRM(inputs.nurseCost) },
     {
-      key: 'tier1Pct' as keyof Inputs,
-      name: 'Partner commission tiers (1 to 3)',
-      val: `Tier 1: ${inputs.tier1Pct}% · Tier 2: ${inputs.tier2Pct}% (from ${inputs.tier2From} visits) · Tier 3: ${inputs.tier3Pct}% (from ${inputs.tier3From} visits)`,
+      key: 'tier1Pay' as keyof Inputs,
+      name: `Partner commission a month, ${inputs.commissionPerSubscriber ? 'per subscriber' : 'per tier'}`,
+      val: `From ${inputs.tier1From}: RM${inputs.tier1Pay} · from ${inputs.tier2From}: RM${inputs.tier2Pay} · from ${inputs.tier3From}: RM${inputs.tier3Pay}`,
     },
     { key: 'teamY1' as keyof Inputs, name: 'Core team pay (Year 1)', val: formatRM(inputs.teamY1) },
     { key: 'build' as keyof Inputs, name: 'Build and integration', val: formatRM(inputs.build) },
@@ -504,9 +505,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                       {allTests[6].passed ? 'PASS' : 'FAIL'}
                     </td>
                     <td className="p-1.5 text-right">
-                      {inputs.ftSalaried ? 'Salaried' : `${formatRM(m12Earnings)}/mo in M12`}
+                      {formatRM(m12Earnings)}/mo in M12
                     </td>
-                    <td className="p-1.5 text-right font-sans text-slate-500">≥ {formatRM(inputs.ftIncome)} or salaried</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≥ {formatRM(inputs.ftIncome)}</td>
                   </tr>
                   <tr>
                     <td className="p-1.5 font-sans font-medium">8. Enough providers for patients</td>
@@ -711,13 +712,14 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-mono text-[10.5px]">
                     {[
-                      { label: 'Paid by patients', key: 'billings' as const },
+                      { label: 'Booking fees paid online', key: 'billings' as const },
+                      { label: 'Paid directly to providers', key: 'direct' as const },
                       { label: 'UNICSMED income', key: 'income' as const },
                       { label: 'Visit costs', key: 'visitCosts' as const },
                       { label: 'Patient marketing', key: 'patientMarketing' as const },
                       { label: 'Nurse recruitment & onboarding', key: 'nurseMarketing' as const },
                       { label: 'Partner commission', key: 'affiliate' as const },
-                      ...(inputs.ftSalaried ? [{ label: 'FT provider salaries', key: 'ftPayroll' as const }] : []),
+
                       { label: 'Core team & extra staff', key: 'team' as const },
                       { label: 'Office rent & utilities', key: 'office' as const },
                       { label: 'Hosting & software', key: 'hosting' as const },

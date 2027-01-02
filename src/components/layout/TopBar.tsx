@@ -1,149 +1,55 @@
-import React, { useState, useRef, useEffect } from 'react';
-import type { Inputs } from '../../engine.ts';
-import { PRESET_SCENARIOS, BASE_INPUTS } from '../../constants/presets.ts';
+import React, { useEffect, useRef, useState } from 'react';
+import type { PageId } from '../../constants/pageInputs.ts';
+import { PRESET_SCENARIOS } from '../../constants/presets.ts';
+import { PAGES } from '../../pages/pages.tsx';
 
-interface TopBarProps {
-  inputs: Inputs;
-  setInputs: (inputs: Inputs) => void;
-  currentPreset: string;
-  onSelectPreset: (presetId: string) => void;
+export type MenuItem = 'saved' | 'actuals' | 'excel' | 'pdf' | 'tests' | 'theme';
+interface Props {
+  page: PageId | null; // null on Saved scenarios, Actual results and Engine tests
+  onPage: (page: PageId) => void;
+  presetId: string;
+  onPreset: (id: string) => void;
   onUndo: () => void;
   canUndo: boolean;
-  darkMode: boolean;
-  setDarkMode: (v: boolean) => void;
-  onOpenView: (view: 'saved' | 'actuals' | 'excel' | 'pdf' | 'tests' | 'main') => void;
-  currentView: string;
+  dark: boolean;
+  onMenu: (item: MenuItem) => void;
 }
+const ORDER = ['cautious', 'base', 'ambitious'];
 
-export const TopBar: React.FC<TopBarProps> = ({
-  inputs,
-  setInputs,
-  currentPreset,
-  onSelectPreset,
-  onUndo,
-  canUndo,
-  darkMode,
-  setDarkMode,
-  onOpenView,
-  currentView,
-}) => {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
+export const TopBar: React.FC<Props> = ({ page, onPage, presetId, onPreset, onUndo, canUndo, dark, onMenu }) => {
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMoreOpen(false);
-      }
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
   }, []);
-
+  const items: [MenuItem, string][] = [['saved', 'Saved scenarios'], ['actuals', 'Actual results'], ['excel', 'Download Excel'], ['pdf', 'PDF report'], ['tests', 'Engine tests'], ['theme', dark ? 'Light mode' : 'Dark mode']];
   return (
-    <header className="bg-[#112D4E] text-white px-4 py-3 flex items-center justify-between flex-wrap gap-3 shadow-md relative z-30">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => onOpenView('main')}
-          className="text-lg font-bold tracking-tight hover:text-[#DBE2EF] transition-colors text-left flex items-center gap-2"
-        >
-          <span className="w-3 h-3 rounded-full bg-[#3F72AF] inline-block"></span>
-          UNICSMED profit simulator
-        </button>
-      </div>
-
-      <div className="flex items-center gap-2 flex-wrap text-sm">
-        <span className="text-slate-300 font-medium text-xs sm:text-sm">Compare base with:</span>
-        <div className="inline-flex rounded-md shadow-sm bg-[#3F72AF]/30 p-0.5 gap-0.5">
-          {PRESET_SCENARIOS.map((p) => {
-            const isSelected = currentPreset === p.id;
-            return (
-              <button
-                key={p.id}
-                onClick={() => onSelectPreset(p.id)}
-                className={`px-3 py-1.5 rounded text-xs sm:text-sm font-medium transition-colors ${
-                  isSelected
-                    ? 'bg-white text-[#112D4E] shadow'
-                    : 'text-white hover:bg-white/10'
-                }`}
-              >
-                {p.name}
-              </button>
-            );
-          })}
-          {currentPreset === 'custom' && (
-            <span className="px-3 py-1.5 rounded text-xs sm:text-sm font-medium bg-amber-500 text-white shadow">
-              Your own
-            </span>
-          )}
-        </div>
-
-        <button
-          onClick={onUndo}
-          disabled={!canUndo}
-          className={`px-3 py-1.5 rounded text-xs sm:text-sm font-medium border border-white/20 transition-colors ${
-            canUndo ? 'hover:bg-white/10 text-white' : 'opacity-40 cursor-not-allowed text-slate-400'
-          }`}
-          title="Undo last change"
-        >
-          Undo
-        </button>
-      </div>
-
-      <div className="relative" ref={menuRef}>
-        <button
-          onClick={() => setMoreOpen(!moreOpen)}
-          className="px-3 py-1.5 rounded text-sm font-medium bg-[#3F72AF] hover:bg-[#3F72AF]/80 text-white flex items-center gap-1.5 shadow"
-        >
-          <span>More</span>
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
-
-        {moreOpen && (
-          <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-50 text-sm">
-            <button
-              onClick={() => { setMoreOpen(false); onOpenView('saved'); }}
-              className={`w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between ${currentView === 'saved' ? 'font-bold text-[#3F72AF]' : ''}`}
-            >
-              <span>Saved scenarios</span>
+    <div className="hd">
+      <div className="hr">
+        <strong>UNICSMED profit simulator</strong>
+        <div className="pick">
+          <span>Compare base with</span>
+          {ORDER.map((id) => (
+            <button key={id} type="button" aria-pressed={presetId === id} onClick={() => onPreset(id)}>
+              {id === 'base' ? 'Same as base' : PRESET_SCENARIOS.find((p) => p.id === id)!.name}
             </button>
-            <button
-              onClick={() => { setMoreOpen(false); onOpenView('actuals'); }}
-              className={`w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between ${currentView === 'actuals' ? 'font-bold text-[#3F72AF]' : ''}`}
-            >
-              <span>Actual results</span>
-            </button>
-            <button
-              onClick={() => { setMoreOpen(false); onOpenView('excel'); }}
-              className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              Download Excel
-            </button>
-            <button
-              onClick={() => { setMoreOpen(false); onOpenView('pdf'); }}
-              className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              PDF report
-            </button>
-            <button
-              onClick={() => { setMoreOpen(false); onOpenView('tests'); }}
-              className={`w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between ${currentView === 'tests' ? 'font-bold text-[#3F72AF]' : ''}`}
-            >
-              <span>Engine tests</span>
-            </button>
-            <div className="border-t border-slate-200 dark:border-slate-800 my-1"></div>
-            <button
-              onClick={() => { setMoreOpen(false); setDarkMode(!darkMode); }}
-              className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between"
-            >
-              <span>Dark mode</span>
-              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">{darkMode ? 'On' : 'Off'}</span>
-            </button>
+          ))}
+          {presetId === 'custom' && <button type="button" aria-pressed="true">Your own</button>}
+          <button type="button" onClick={onUndo} disabled={!canUndo}>Undo</button>
+          <div className="menu" ref={menu}>
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>More</button>
+            {open && <div>{items.map(([id, label]) => <button key={id} type="button" onClick={() => { setOpen(false); onMenu(id); }}>{label}</button>)}</div>}
           </div>
-        )}
+        </div>
       </div>
-    </header>
+      <nav className="tabs" aria-label="Pages">
+        {PAGES.map((p) => <button key={p.id} type="button" aria-current={p.id === page ? 'page' : undefined} onClick={() => onPage(p.id)}>{p.tab}</button>)}
+      </nav>
+    </div>
   );
 };

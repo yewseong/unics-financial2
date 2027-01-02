@@ -19,21 +19,20 @@ const scale = (s: Inputs, keys: readonly (keyof Inputs)[], x: number) =>
 const at = (r: Result, m: number) => r.months.find((x) => x.m === m)!;
 
 export const DRIVERS: Driver[] = [
+  { id: 'booking', group: 'revenue', label: 'Booking fee', format: 'money', keys: ['bookingFee', 'bookingFeeOnTop'],
+    value: (s) => s.bookingFee, worse: (s) => scale(s, ['bookingFee'], 0.9) },
+  { id: 'charge', group: 'revenue', label: 'Admin charge, share of booking fee', format: 'percent', keys: ['adminChargePct', 'doctorChargePct'],
+    value: (s) => s.adminChargePct, worse: (s) => scale(s, ['adminChargePct', 'doctorChargePct'], 0.9) },
   { id: 'visits', group: 'revenue', label: 'Visits per patient', format: 'number', keys: ['visitsPerPatient', 'visitsPerMonth'],
     value: (s) => s.visitsPerPatient, worse: (s) => scale(s, ['visitsPerPatient'], 0.9) },
-  { id: 'fee', group: 'revenue', label: 'Average visit fee', format: 'money',
-    keys: ['basicFee', 'advancedFee', 'specialistFee', 'assessmentFee', 'doctorFee', 'basicSharePct', 'advancedSharePct', 'doctorSharePct'],
-    value: (_s, r) => r.unit.fee, worse: () => ({ feeScale: 0.9 }) },
-  { id: 'charge', group: 'revenue', label: 'Admin charge', format: 'percent', keys: ['adminChargePct', 'doctorChargePct'],
-    value: (s) => s.adminChargePct, worse: (s) => scale(s, ['adminChargePct'], 0.9) },
-  { id: 'unpaid', group: 'revenue', label: 'Unpaid new patients, month 12', format: 'decimal', keys: ['freePatients', 'freeGrowthPct'],
-    value: (_s, r) => at(r, 12).freePatients, worse: (s) => scale(s, ['freePatients'], 0.9) },
   { id: 'ceiling', group: 'revenue', label: 'Most new patients a month', format: 'number', keys: ['maxPatients'],
     value: (s) => s.maxPatients, worse: (s) => scale(s, ['maxPatients'], 0.9) },
   { id: 'capacity', group: 'revenue', label: 'Visits nurses can cover, month 24', format: 'number',
-    keys: ['ftVisits', 'ptVisits', 'ftStart', 'ptStart', 'ftSharePct', 'ftLeavingPct', 'ptLeavingPct', 'nurseCost', 'nurseBudgetEarly',
-      'nurseBudgetLater', 'nursesPerPartner', 'partnersStart', 'partnersJoining', 'partnersLeavingPct', 'officeHoursPct'],
-    value: (s, r) => at(r, 24).ft * s.ftVisits + at(r, 24).pt * s.ptVisits, worse: (s) => scale(s, ['ftVisits', 'ptVisits'], 0.9) },
+    keys: ['ftPerDay', 'ftDays', 'ptPerDay', 'ptDays', 'ftStart', 'ptStart', 'ftSharePct', 'ftLeavingPct', 'ptLeavingPct', 'nurseCost', 'nurseBudgetEarly',
+      'nurseBudgetLater', 'nursesPerPartner', 'partnerDoctorPct', 'partnersStart', 'partnersJoining', 'partnersLeavingPct', 'officeHoursPct'],
+    value: (s, r) => at(r, 24).ft * s.ftPerDay * s.ftDays + at(r, 24).pt * s.ptPerDay * s.ptDays, worse: (s) => scale(s, ['ftPerDay', 'ptPerDay'], 0.9) },
+  { id: 'subscription', group: 'revenue', label: 'Subscription a month', format: 'money', keys: ['subscription'],
+    value: (s) => s.subscription, worse: (s) => scale(s, ['subscription'], 0.9) },
   { id: 'patientCost', group: 'cost', label: 'Cost per new patient', format: 'money', keys: ['patientCost'],
     value: (s) => s.patientCost, worse: (s) => scale(s, ['patientCost'], 1.1) },
   { id: 'marketing', group: 'cost', label: 'Patient marketing a month, average', format: 'money', keys: [...BUDGET],
@@ -42,9 +41,9 @@ export const DRIVERS: Driver[] = [
     value: (s) => mean(s, TEAM), worse: (s) => scale(s, TEAM, 1.1) },
   { id: 'build', group: 'cost', label: 'Build cost', format: 'money', keys: ['build'],
     value: (s) => s.build, worse: (s) => scale(s, ['build'], 1.1) },
-  { id: 'commission', group: 'cost', label: 'Partner commission, Bronze', format: 'percent',
-    keys: ['tier1Pct', 'tier2Pct', 'tier3Pct', 'tier2From', 'tier3From', 'affiliates', 'commissionBase'],
-    value: (s) => (s.affiliates ? s.tier1Pct : 0), worse: (s) => scale(s, ['tier1Pct', 'tier2Pct', 'tier3Pct'], 1.1) },
+  { id: 'commission', group: 'cost', label: 'Partner commission, Tier 1', format: 'money',
+    keys: ['tier1Pay', 'tier2Pay', 'tier3Pay', 'tier1From', 'tier2From', 'tier3From', 'affiliates', 'commissionPerSubscriber'],
+    value: (s) => (s.affiliates ? s.tier1Pay : 0), worse: (s) => scale(s, ['tier1Pay', 'tier2Pay', 'tier3Pay'], 1.1) },
 ];
 
 // First month in which total spending passes the money committed. null = it lasts all five years

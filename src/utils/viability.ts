@@ -20,7 +20,7 @@ export function checkViabilityTests(inputs: Inputs, result: SimulationResult) {
   const nursePayPass = result.kinds.nurse.providerKeeps >= inputs.minNursePay;
   const docPayPass = inputs.doctorSharePct <= 0 || result.kinds.doctor.providerKeeps >= inputs.minDoctorPay;
   const test6 = nursePayPass && docPayPass;
-  const test7 = inputs.ftSalaried || m12Earnings >= inputs.ftIncome;
+  const test7 = m12Earnings >= inputs.ftIncome;
   const test8 = result.lostPct <= 5;
 
   const allTests = [

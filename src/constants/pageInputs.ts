@@ -1,76 +1,43 @@
 import type { Inputs } from '../engine.ts';
 
-export type PageId = 'drivers' | 'price' | 'patients' | 'nurses' | 'costs' | 'cash' | 'verdict';
+export type PageId = 'drivers' | 'price' | 'patients' | 'nurses' | 'partners' | 'payouts' | 'costs' | 'cash' | 'verdict';
 
 export const PAGE_INPUTS: Record<PageId, { visible: (keyof Inputs)[]; more: (keyof Inputs)[] }> = {
   drivers: {
     visible: [
-      'visitsPerPatient',
-      'basicFee', // represented as visit fees % scale
+      'bookingFee',
       'adminChargePct',
-      'freePatients', // unpaid new patients month 1 / 12
+      'subscription',
+      'visitsPerPatient',
       'maxPatients',
       'patientCost',
-      'patientBudgetY1', // patient marketing budget average %
-      'teamY1', // core team pay average %
+      'patientBudgetY1', // moves all five years together
+      'teamY1', // moves all five years together
       'build',
     ],
     more: [],
   },
   price: {
-    visible: ['basicFee', 'advancedFee', 'bookingFee', 'adminChargePct', 'boughtViaUnicsmedPct'],
-    more: [
-      'specialistFee',
-      'assessmentFee',
-      'basicSharePct',
-      'advancedSharePct',
-      'bookingFeeOnTop',
-      'chargeOnConsumables',
-      'doctorFee',
-      'doctorChargePct',
-      'doctorSharePct',
-      'consumables',
-      'productMarginPct',
-      'shippingPct',
-      'lateCancelPct',
-      'gatewayPct',
-      'gatewayFlat',
-      'messaging',
-      'insurance',
-      'refundPct',
-      'feeScale',
-    ],
+    visible: ['bookingFee', 'adminChargePct', 'doctorChargePct', 'subscription', 'bookingFeeOnTop', 'basicFee', 'advancedFee', 'doctorFee'],
+    more: ['specialistFee', 'assessmentFee', 'basicSharePct', 'advancedSharePct', 'doctorSharePct', 'consumables', 'boughtViaUnicsmedPct',
+      'productMarginPct', 'shippingPct', 'lateCancelPct', 'gatewayPct', 'gatewayFlat', 'messaging', 'insurance', 'refundPct'],
   },
   patients: {
-    visible: ['patientCost', 'patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'freePatients', 'visitsPerPatient'],
-    more: ['patientBudgetY4', 'patientBudgetY5', 'freeGrowthPct', 'maxPatients', 'visitsPerMonth', 'officeHoursPct'],
+    visible: ['patientCost', 'patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'visitsPerPatient'],
+    more: ['patientBudgetY4', 'patientBudgetY5', 'maxPatients', 'visitsPerMonth', 'officeHoursPct', 'freePatients', 'freeGrowthPct'],
   },
   nurses: {
-    visible: ['nurseCost', 'nurseBudgetEarly', 'nurseBudgetLater', 'nursesPerPartner', 'tier1Pct', 'tier2Pct', 'tier3Pct'],
-    more: [
-      'affiliates',
-      'commissionBase',
-      'tier2From',
-      'tier3From',
-      'partnersStart',
-      'partnersJoining',
-      'partnersLeavingPct',
-      'ftSalaried',
-      'ftStart',
-      'ftSharePct',
-      'ftVisits',
-      'ftLeavingPct',
-      'travelPay',
-      'ptStart',
-      'ptVisits',
-      'ptLeavingPct',
-      'docStart',
-      'docJoining',
-      'docVisits',
-      'docLeavingPct',
-      'doctorCost',
-      'onboardingCost',
-    ],
+    visible: ['ftPerDay', 'ftDays', 'ptPerDay', 'ptDays', 'docPerDay', 'docDays', 'nurseCost', 'nurseBudgetEarly', 'nurseBudgetLater'],
+    more: ['ftSharePct', 'ftStart', 'ftLeavingPct', 'ptStart', 'ptLeavingPct', 'docStart', 'docJoining', 'docLeavingPct', 'doctorCost', 'onboardingCost'],
+  },
+  partners: {
+    visible: ['commissionPerSubscriber', 'tier1Pay', 'tier2Pay', 'tier3Pay', 'tier1From', 'tier2From', 'tier3From', 'nursesPerPartner'],
+    more: ['affiliates', 'partnersStart', 'partnersJoining', 'partnersLeavingPct', 'partnerDoctorPct'],
+  },
+  // Shortcuts to inputs that belong to Price and Partners
+  payouts: {
+    visible: ['bookingFee', 'adminChargePct', 'doctorChargePct', 'subscription', 'tier1Pay', 'tier2Pay', 'tier3Pay'],
+    more: [],
   },
   costs: {
     visible: ['teamY1', 'teamY2', 'teamY3', 'officeStartMonth', 'officeRent', 'visitsPerHire'],

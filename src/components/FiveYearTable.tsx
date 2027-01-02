@@ -13,12 +13,12 @@ type PeriodSummary = {
   name: string;
   subTitle: string;
   billings: number;
+  direct: number;
   income: number;
   visitCosts: number;
   patientMarketing: number;
   nurseMarketing: number;
   affiliate: number;
-  ftPayroll: number;
   team: number;
   office: number;
   hosting: number;
@@ -42,12 +42,12 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
       name,
       subTitle,
       billings: list.reduce((acc, m) => acc + m.billings, 0),
+      direct: list.reduce((acc, m) => acc + m.direct, 0),
       income: list.reduce((acc, m) => acc + m.income, 0),
       visitCosts: list.reduce((acc, m) => acc + m.visitCosts, 0),
       patientMarketing: list.reduce((acc, m) => acc + m.patientMarketing, 0),
       nurseMarketing: list.reduce((acc, m) => acc + m.nurseMarketing, 0),
       affiliate: list.reduce((acc, m) => acc + m.affiliate, 0),
-      ftPayroll: list.reduce((acc, m) => acc + m.ftPayroll, 0),
       team: list.reduce((acc, m) => acc + m.team, 0),
       office: list.reduce((acc, m) => acc + m.office, 0),
       hosting: list.reduce((acc, m) => acc + m.hosting, 0),
@@ -77,12 +77,12 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
     name: 'Total 5-Year Plan',
     subTitle: 'Pre-launch to Month 60',
     billings: periods.reduce((acc, p) => acc + p.billings, 0),
+    direct: periods.reduce((acc, p) => acc + p.direct, 0),
     income: periods.reduce((acc, p) => acc + p.income, 0),
     visitCosts: periods.reduce((acc, p) => acc + p.visitCosts, 0),
     patientMarketing: periods.reduce((acc, p) => acc + p.patientMarketing, 0),
     nurseMarketing: periods.reduce((acc, p) => acc + p.nurseMarketing, 0),
     affiliate: periods.reduce((acc, p) => acc + p.affiliate, 0),
-    ftPayroll: periods.reduce((acc, p) => acc + p.ftPayroll, 0),
     team: periods.reduce((acc, p) => acc + p.team, 0),
     office: periods.reduce((acc, p) => acc + p.office, 0),
     hosting: periods.reduce((acc, p) => acc + p.hosting, 0),
@@ -93,21 +93,27 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
 
   const rows = [
     {
-      label: 'Paid by patients',
-      desc: 'Gross billings collected from patients across all visit tiers',
+      label: 'Booking fees paid online',
+      desc: 'The only money patients pay through UNICSMED',
       getValue: (p: PeriodSummary) => p.billings,
       isTotal: false,
     },
     {
+      label: 'Paid directly to nurses and doctors',
+      desc: 'The rest of each bill, which never passes through UNICSMED',
+      getValue: (p: PeriodSummary) => p.direct,
+      isTotal: false,
+    },
+    {
       label: 'UNICSMED income',
-      desc: 'Platform commissions, dressing product margins & forfeited booking fee share',
+      desc: 'Admin charges, subscriptions, dressing margins and forfeited booking fees',
       getValue: (p: PeriodSummary) => p.income,
       isTotal: false,
       highlight: true,
     },
     {
       label: 'Visit costs',
-      desc: 'Gateway transaction charges, customer care, messages & insurance reserves',
+      desc: 'Card fees and refunds on booking fees, messages and insurance',
       getValue: (p: PeriodSummary) => p.visitCosts,
       isTotal: false,
     },
@@ -125,20 +131,13 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
     },
     {
       label: 'Partner commission',
-      desc: 'Performance tiered commissions paid to recruitment affiliate partners',
+      desc: 'Fixed monthly amounts out of the subscriptions of the people partners referred',
       getValue: (p: PeriodSummary) => p.affiliate,
       isTotal: false,
     },
   ];
 
-  if (inputs.ftSalaried) {
-    rows.push({
-      label: 'Full-time provider salaries',
-      desc: 'Fixed salaries and employer on-costs (EPF, SOCSO, EIS) for full-time employed providers',
-      getValue: (p: PeriodSummary) => p.ftPayroll,
-      isTotal: false,
-    });
-  }
+
 
   rows.push(
     {

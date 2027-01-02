@@ -1,202 +1,144 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Inputs } from '../../engine.ts';
+import type { AssumptionsMetadataMap, AssumptionSource } from '../../types.ts';
 import type { PageId } from '../../constants/pageInputs.ts';
 import { PAGE_INPUTS } from '../../constants/pageInputs.ts';
-import { INPUT_CATEGORIES, BASE_INPUTS } from '../../constants/presets.ts';
-import type { AssumptionsMetadataMap, AssumptionSource } from '../../types.ts';
-import { parseNumberInput } from '../../utils/actuals.ts';
+import { BASE_INPUTS, INPUT_CATEGORIES } from '../../constants/presets.ts';
+import { rm } from '../../pages/parts.tsx';
 
-interface VariablePanelProps {
-  activePage: PageId;
+type Key = keyof Inputs;
+const FIELDS = Object.fromEntries(INPUT_CATEGORIES.flatMap((c) => c.fields).map((f) => [f.key, f]));
+const CHOICES = Object.fromEntries(INPUT_CATEGORIES.flatMap((c) => c.choices ?? []).map((c) => [c.key, c]));
+
+// On Profit drivers, one slider moves a whole group, as a percentage of base
+const GROUPS: Partial<Record<Key, { label: string; keys: Key[] }>> = {
+  patientBudgetY1: { label: 'Patient marketing budget', keys: ['patientBudgetY1', 'patientBudgetY2', 'patientBudgetY3', 'patientBudgetY4', 'patientBudgetY5'] },
+  teamY1: { label: 'Core team pay', keys: ['teamY1', 'teamY2', 'teamY3', 'teamY4', 'teamY5'] },
+};
+
+// Short labels that make sense outside their old section
+const LABELS: Partial<Record<Key, string>> = {
+  patientCost: 'Cost per new patient', nurseCost: 'Cost per new nurse', doctorCost: 'Cost per new doctor', bookingFee: 'Booking fee',
+  teamY1: 'Team pay a month, year 1', teamY2: 'Team pay a month, year 2', teamY3: 'Team pay a month, year 3', teamY4: 'Team pay a month, year 4', teamY5: 'Team pay a month, year 5',
+  patientBudgetY1: 'Marketing a month, year 1', patientBudgetY2: 'Marketing a month, year 2', patientBudgetY3: 'Marketing a month, year 3', patientBudgetY4: 'Marketing a month, year 4', patientBudgetY5: 'Marketing a month, year 5',
+  nurseBudgetEarly: 'Nurse recruitment a month, years 1 and 2', nurseBudgetLater: 'Nurse recruitment a month, years 3 to 5',
+  visitsPerHire: 'Visits a month per extra staff member', hirePay: 'Extra staff pay a month', firstHireMonth: 'First extra hire, month', officeRent: 'Office rent a month', officeSetup: 'Office deposit and setup',
+  freePatients: 'Unpaid new patients, month 1', maxPatients: 'Most new patients a month', boughtViaUnicsmedPct: 'Dressings bought through UNICSMED', ftIncome: 'Income a full-time nurse needs a month',
+  ftStart: 'Full-time nurses at launch', ftLeavingPct: 'Full-time nurses leaving a month', ptStart: 'Part-time nurses at launch', ptLeavingPct: 'Part-time nurses leaving a month',
+  subscription: 'Subscription a month per nurse or doctor', adminChargePct: 'Admin charge, share of booking fee', doctorChargePct: 'Doctor admin charge, share of booking fee',
+  docStart: 'Doctors at launch', docJoining: 'Doctors joining a month', docLeavingPct: 'Doctors leaving a month',
+};
+
+interface Props {
+  page: PageId;
+  title: string;
   inputs: Inputs;
-  setInputs: (inputs: Inputs) => void;
+  onEdit: (next: Inputs, editId: number) => void; // one editId = one Undo step
   metadata: AssumptionsMetadataMap;
-  setMetadata: React.Dispatch<React.SetStateAction<AssumptionsMetadataMap>>;
-  isOpenMobile: boolean;
-  setIsOpenMobile: (open: boolean) => void;
+  onMetadata: (next: AssumptionsMetadataMap) => void;
 }
 
-// Build a quick lookup dictionary for field definitions
-const ALL_FIELDS = INPUT_CATEGORIES.flatMap((c) => c.fields);
-const FIELD_MAP = Object.fromEntries(ALL_FIELDS.map((f) => [f.key, f]));
-
-export const VariablePanel: React.FC<VariablePanelProps> = ({
-  activePage,
-  inputs,
-  setInputs,
-  metadata,
-  setMetadata,
-  isOpenMobile,
-  setIsOpenMobile,
-}) => {
-  const [showMore, setShowMore] = useState(false);
-  const [openHelpKey, setOpenHelpKey] = useState<string | null>(null);
-
-  const pageConfig = PAGE_INPUTS[activePage] || { visible: [], more: [] };
-
-  const handleFieldChange = (key: keyof Inputs, value: number | boolean) => {
-    setInputs({
-      ...inputs,
-      [key]: value,
-    });
+interface FieldProps {
+  id: string; label: string; unit: string; min: number; max: number; step: number; value: number; base: number;
+  onChange: (v: number) => void; onStart: () => void; children?: React.ReactNode; info?: () => void;
+}
+const Field: React.FC<FieldProps> = ({ id, label, unit, min, max, step, value, base, onChange, onStart, children, info }) => {
+  const [draft, setDraft] = useState<string | null>(null); // text while typing; used when the box is left or Enter is pressed
+  const commit = () => {
+    if (draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft))) {
+      const v = Math.min(max, Math.max(min, Number(draft)));
+      if (v !== value) { onStart(); onChange(v); }
+    }
+    setDraft(null);
   };
-
-  const handleSetSource = (key: string, source: AssumptionSource) => {
-    setMetadata((prev) => ({
-      ...prev,
-      [key]: {
-        source,
-        note: prev[key as keyof AssumptionsMetadataMap]?.note || '',
-      },
-    }));
-  };
-
-  const handleSetNote = (key: string, note: string) => {
-    setMetadata((prev) => ({
-      ...prev,
-      [key]: {
-        source: prev[key as keyof AssumptionsMetadataMap]?.source || 'Estimate',
-        note,
-      },
-    }));
-  };
-
-  const renderFieldItem = (key: keyof Inputs) => {
-    const fieldDef = FIELD_MAP[key];
-    if (!fieldDef) return null;
-
-    const curVal = inputs[key];
-    const baseVal = BASE_INPUTS[key];
-    const isChanged = curVal !== baseVal;
-    const isHelpOpen = openHelpKey === key;
-    const meta = metadata[key as keyof AssumptionsMetadataMap] || { source: 'Estimate', note: '' };
-
-    return (
-      <div
-        key={key}
-        className={`py-3 px-2 border-b border-slate-300/60 dark:border-slate-700/60 text-xs sm:text-sm ${
-          isChanged ? 'border-l-4 border-[#3F72AF] pl-2 bg-[#3F72AF]/5 dark:bg-[#3F72AF]/10' : ''
-        }`}
-      >
-        <div className="flex items-start justify-between gap-1 mb-1">
-          <div className="font-semibold text-slate-800 dark:text-slate-200 leading-snug">
-            {fieldDef.label}
-          </div>
-          <button
-            onClick={() => setOpenHelpKey(isHelpOpen ? null : key)}
-            className="text-slate-400 hover:text-[#3F72AF] px-1 rounded text-xs font-mono"
-            title="Assumption source & notes"
-          >
-            i
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 mb-1">
-          <div className="flex-1 flex items-center gap-1">
-            <input
-              type="number"
-              value={String(curVal)}
-              onChange={(e) => {
-                const parsed = parseNumberInput(e.target.value);
-                if (parsed !== null) {
-                  handleFieldChange(key, parsed);
-                }
-              }}
-              className="w-20 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-right font-mono text-xs"
-              step={fieldDef.step}
-              min={fieldDef.min}
-              max={fieldDef.max}
-            />
-            {fieldDef.unit && <span className="text-slate-500 font-mono text-xs">{fieldDef.unit}</span>}
-          </div>
-          <div className="text-right text-[11px] text-slate-500 font-mono">
-            Base: {typeof baseVal === 'number' ? baseVal.toLocaleString() : String(baseVal)}
-          </div>
-        </div>
-
-        {fieldDef.min !== undefined && fieldDef.max !== undefined && typeof curVal === 'number' && (
-          <input
-            type="range"
-            min={fieldDef.min}
-            max={fieldDef.max}
-            step={fieldDef.step}
-            value={curVal}
-            onChange={(e) => handleFieldChange(key, parseFloat(e.target.value))}
-            className="w-full accent-[#3F72AF] h-1 bg-slate-300 dark:bg-slate-700 rounded cursor-pointer"
-          />
-        )}
-
-        {isHelpOpen && (
-          <div className="mt-2 p-2 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-700 text-[11px] space-y-2">
-            <div className="flex gap-1">
-              {(['Estimate', 'Quote received', 'Pilot result'] as AssumptionSource[]).map((src) => (
-                <button
-                  key={src}
-                  onClick={() => handleSetSource(key, src)}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${
-                    meta.source === src ? 'bg-[#3F72AF] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  {src}
-                </button>
-              ))}
-            </div>
-            <input
-              type="text"
-              placeholder="Add reference note..."
-              value={meta.note}
-              onChange={(e) => handleSetNote(key, e.target.value)}
-              className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[11px]"
-            />
-            {fieldDef.helpText && <div className="text-slate-500 italic">{fieldDef.helpText}</div>}
-          </div>
-        )}
+  const baseText = unit === 'RM' ? rm(base) : unit === 'USD' ? `US$${base}` : `${base}${unit === '%' ? '%' : unit === 'MB' ? ' MB' : ''}`;
+  return (
+    <div className={Math.abs(value - base) > 1e-6 ? 'v ch' : 'v'}>
+      <div className="vr">
+        <label htmlFor={id}>{label}</label>
+        <span className="vn">
+          {unit === 'RM' ? 'RM' : unit === 'USD' ? 'US$' : ''}
+          <input id={id} type="number" inputMode="decimal" min={min} max={max} step={step} value={draft ?? value}
+            onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
+          {unit === '%' ? '%' : ''}
+        </span>
       </div>
+      <input type="range" aria-label={`${label}, slider`} min={min} max={max} step={step} value={value}
+        onPointerDown={onStart} onKeyDown={onStart} onChange={(e) => onChange(Number(e.target.value))} />
+      <div className="vb"><span>Base: {baseText}</span>{info && <button type="button" onClick={info} aria-label={`Source and note for ${label}`}>i</button>}</div>
+      {children}
+    </div>
+  );
+};
+
+export const VariablePanel: React.FC<Props> = ({ page, title, inputs, onEdit, metadata, onMetadata }) => {
+  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState(false); // small screens only
+  const [infoKey, setInfoKey] = useState<Key | null>(null);
+  const editId = useRef(0);
+  const start = () => { editId.current += 1; };
+  useEffect(() => { setMore(false); setInfoKey(null); setOpen(false); }, [page]);
+
+  const set = (key: Key, v: number | boolean) => {
+    const next = { ...inputs, [key]: v } as Inputs;
+    // Basic and Advanced shares cannot pass 100% together; the rest is Specialist
+    if (key === 'basicSharePct') next.advancedSharePct = Math.min(next.advancedSharePct, 100 - Number(v));
+    if (key === 'advancedSharePct') next.basicSharePct = Math.min(next.basicSharePct, 100 - Number(v));
+    onEdit(next, editId.current);
+  };
+
+  const control = (key: Key) => {
+    const group = page === 'drivers' ? GROUPS[key] : undefined;
+    if (group) {
+      const sum = (s: Inputs) => group.keys.reduce((a, k) => a + Number(s[k]), 0);
+      return (
+        <Field key={key} id={`g-${key}`} label={group.label} unit="%" min={30} max={200} step={5} base={100}
+          value={Math.round((sum(inputs) / sum(BASE_INPUTS)) * 1000) / 10} onStart={start}
+          onChange={(v) => onEdit({ ...inputs, ...Object.fromEntries(group.keys.map((k) => [k, Math.round(Number(BASE_INPUTS[k]) * v) / 100])) } as Inputs, editId.current)} />
+      );
+    }
+    const choice = CHOICES[key];
+    if (choice) {
+      return (
+        <div key={key} className={inputs[key] === BASE_INPUTS[key] ? 'v' : 'v ch'}>
+          <label htmlFor={`i-${key}`}>{choice.label}</label>
+          <select id={`i-${key}`} value={choice.options.findIndex((o) => o.value === inputs[key])}
+            onChange={(e) => { start(); set(key, choice.options[Number(e.target.value)].value); }}>
+            {choice.options.map((o, i) => <option key={o.label} value={i}>{o.label}</option>)}
+          </select>
+        </div>
+      );
+    }
+    const f = FIELDS[key];
+    if (!f) return null;
+    const meta = metadata[key] ?? { source: 'Estimate' as AssumptionSource, note: '' };
+    return (
+      <Field key={key} id={`i-${key}`} label={LABELS[key] ?? f.label} unit={f.unit} min={f.min} max={f.max} step={f.step}
+        value={Number(inputs[key])} base={Number(BASE_INPUTS[key])} onStart={start} onChange={(v) => set(key, v)}
+        info={() => setInfoKey(infoKey === key ? null : key)}>
+        {infoKey === key && (
+          <div className="vi">
+            <label htmlFor={`s-${key}`}>Source</label>
+            <select id={`s-${key}`} value={meta.source} onChange={(e) => onMetadata({ ...metadata, [key]: { ...meta, source: e.target.value as AssumptionSource } })}>
+              {['Estimate', 'Quote received', 'Pilot result'].map((x) => <option key={x}>{x}</option>)}
+            </select>
+            <label htmlFor={`t-${key}`}>Note</label>
+            <input id={`t-${key}`} value={meta.note} onChange={(e) => onMetadata({ ...metadata, [key]: { ...meta, note: e.target.value } })} />
+          </div>
+        )}
+      </Field>
     );
   };
 
+  const { visible, more: rest } = PAGE_INPUTS[page];
   return (
-    <aside
-      className={`fixed lg:sticky top-0 lg:top-[53px] left-0 z-40 w-full sm:w-80 h-full lg:h-[calc(100vh-53px)] bg-[#DBE2EF] dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 flex flex-col transition-transform duration-300 shadow-lg lg:shadow-none ${
-        isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-      }`}
-    >
-      <div className="p-4 bg-[#112D4E] text-white flex items-center justify-between lg:hidden">
-        <h3 className="font-bold text-sm">Parameters ({activePage})</h3>
-        <button
-          onClick={() => setIsOpenMobile(false)}
-          className="text-white hover:text-slate-200 p-1 font-bold"
-        >
-          ✕ Close
-        </button>
-      </div>
-
-      <div className="p-3 bg-[#DBE2EF] dark:bg-slate-900 border-b border-slate-300 dark:border-slate-800 hidden lg:block">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-          Page Variables ({activePage})
-        </h4>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
-        {pageConfig.visible.map((key) => renderFieldItem(key))}
-
-        {pageConfig.more.length > 0 && (
-          <div className="pt-2">
-            <button
-              onClick={() => setShowMore(!showMore)}
-              className="w-full py-2 px-3 bg-[#3F72AF]/10 hover:bg-[#3F72AF]/20 text-[#112D4E] dark:text-[#DBE2EF] font-semibold rounded text-xs flex items-center justify-between transition-colors"
-            >
-              <span>More settings ({pageConfig.more.length})</span>
-              <span>{showMore ? '▲' : '▼'}</span>
-            </button>
-
-            {showMore && (
-              <div className="mt-2 space-y-2 border-t border-slate-300 dark:border-slate-700 pt-2">
-                {pageConfig.more.map((key) => renderFieldItem(key))}
-              </div>
-            )}
-          </div>
-        )}
+    <aside className={open ? 'pd' : 'pd shut'} aria-label={title}>
+      <h2>{title}</h2>
+      <button type="button" className="open" aria-expanded={open} onClick={() => setOpen(!open)}>{title}<span>{open ? 'Close' : 'Change'}</span></button>
+      <div>
+        {visible.map(control)}
+        {rest.length > 0 && <button type="button" className="more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer settings' : `More settings (${rest.length})`}</button>}
+        {more && rest.map(control)}
       </div>
     </aside>
   );

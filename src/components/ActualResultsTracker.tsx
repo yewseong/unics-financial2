@@ -145,8 +145,15 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
       nurseMarketing: 0,
       partnerNurses: 0,
       partners: 0,
-      activePartnerNurses: 0,
-      partnerVisits: 0,
+      partnerSubscribers: 0,
+      subscribers: 0,
+      subscriptions: 0,
+      direct: 0,
+      payFt: 0,
+      payPt: 0,
+      payDoc: 0,
+      ptEarnings: 0,
+      docEarnings: 0,
       affiliate: 0,
       demand: 0,
       ftVisits: 0,
@@ -164,7 +171,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
       office: 0,
       hosting: 0,
       other: 0,
-      ftPayroll: 0,
+
       oneOff: 0,
       billings: 0,
       income: 0,
@@ -174,7 +181,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
     };
 
     // Planned spend on finding nurses in this month (nurseBudgetEarly or nurseBudgetLater)
-    const planNurseAdSpend = actual.month <= 12 ? inputs.nurseBudgetEarly : inputs.nurseBudgetLater;
+    const planNurseAdSpend = actual.month <= 24 ? inputs.nurseBudgetEarly : inputs.nurseBudgetLater;
     const planOnboardingAndDoctorSpend = Math.max(0, plan.nurseMarketing - planNurseAdSpend);
 
     const actualPatientCost = calculatePatientCost(actual.marketingSpend, actual.paidPatients);

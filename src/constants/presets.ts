@@ -1,551 +1,225 @@
-import { Inputs } from '../engine.ts';
-import { InputCategory, ScenarioPreset, AssumptionsMetadataMap } from '../types.ts';
+import type { Inputs } from '../engine.ts';
+import type { AssumptionsMetadataMap, InputCategory, ScenarioPreset } from '../types.ts';
 
-export const BASE_INPUTS: Inputs = {
-  // Prices and admin charge
-  basicFee: 160,
-  advancedFee: 220,
-  specialistFee: 320,
-  assessmentFee: 200,
-  bookingFee: 50,
-  basicSharePct: 50,
-  advancedSharePct: 40,
-  adminChargePct: 25,
-  minNursePay: 110,
-  bookingFeeOnTop: false,
-  chargeOnConsumables: false,
+type Key = keyof Inputs;
+// key, label, unit, base, lowest, highest, step, help, note
+type Row = [Key, string, string, number, number, number, number, string, string];
+// key, label, base, options, help, note
+type Choice = [Key, string, boolean, { value: boolean; label: string }[], string, string];
 
-  // Doctor visits
-  doctorSharePct: 5,
-  doctorFee: 400,
-  doctorChargePct: 20,
-  minDoctorPay: 250,
+// Every input in the simulator. Its base value, limits and wording are set here and nowhere else
+const GROUPS: { id: string; title: string; rows: Row[]; choices?: Choice[] }[] = [
+  {
+    id: 'prices', title: 'Prices and admin charge',
+    rows: [
+      ['basicFee', 'Basic Dressing fee', 'RM', 160, 60, 400, 5, 'Market check: from RM150 to RM160', 'Market check: local Klang Valley nursing from RM150 to RM160'],
+      ['advancedFee', 'Advanced Wound Care fee', 'RM', 220, 80, 500, 5, 'Assumed; spec leaves it to be set', 'Assumed tier premium for specialized dressing changes'],
+      ['specialistFee', 'Specialist (NPWT) fee', 'RM', 320, 100, 800, 10, 'Assumed; confirm with clinical lead', 'Assumed NPWT specialist fee; subject to clinical lead review'],
+      ['assessmentFee', 'First Assessment fee', 'RM', 200, 0, 500, 5, 'Assumed; required for every new patient', 'Required comprehensive initial patient assessment'],
+      ['bookingFee', 'Booking fee, paid when booking', 'RM', 50, 0, 300, 5, 'Spec: RM50; the admin charge is a share of this', 'Spec: RM50; the admin charge is a share of this'],
+      ['subscription', 'Monthly subscription per nurse or doctor', 'RM', 50, 0, 500, 5, 'Paid every month by each active nurse and doctor', 'Paid every month by each active nurse and doctor'],
+      ['basicSharePct', 'Follow-ups at Basic tier', '%', 50, 0, 100, 1, 'Share of recurring follow-up visits', 'Projected distribution based on typical chronic wound profiles'],
+      ['advancedSharePct', 'Follow-ups at Advanced tier', '%', 40, 0, 100, 1, 'The rest are Specialist', 'Projected distribution based on diabetic ulcer severity'],
+      ['adminChargePct', 'Admin charge, share of booking fee', '%', 50, 0, 100, 1, 'On a RM20 booking fee, 50% means RM10 each for UNICSMED and the nurse', 'Share of the booking fee kept by UNICSMED; to be decided'],
+      ['minNursePay', 'Lowest pay per visit nurses accept', 'RM', 110, 40, 300, 5, 'Assumed; ask 10 providers before launch', 'Estimated floor pay acceptable to freelance staff nurses'],
+    ],
+    choices: [
+      ['bookingFeeOnTop', 'How the booking fee is charged', false, [{ value: false, label: 'Credited against the bill' }, { value: true, label: 'Added on top of the visit fee' }], 'Whether booking fee is credited against treatment or charged on top', 'Booking fee credited vs charged on top policy'],
+    ],
+  },
+  {
+    id: 'patient_marketing', title: 'Patient marketing',
+    rows: [
+      ['patientCost', 'Cost per conversion, one new patient', 'RM', 120, 5, 2000, 5, 'Assumed; new patients = budget divided by this, rounded up', 'Patient advertising spend divided by new paying patients'],
+      ['patientBudgetY1', 'Marketing budget per month, year 1', 'RM', 3000, 0, 200000, 500, 'Assumed', 'Monthly patient marketing budget covering Years 1 to 5'],
+      ['patientBudgetY2', 'Marketing budget per month, year 2', 'RM', 7000, 0, 200000, 500, 'Assumed', 'Monthly patient marketing budget Year 2'],
+      ['patientBudgetY3', 'Marketing budget per month, year 3', 'RM', 15000, 0, 200000, 500, 'Assumed', 'Monthly patient marketing budget Year 3'],
+      ['patientBudgetY4', 'Marketing budget per month, year 4', 'RM', 20000, 0, 200000, 500, 'Assumed', 'Monthly patient marketing budget Year 4'],
+      ['patientBudgetY5', 'Marketing budget per month, year 5', 'RM', 20000, 0, 200000, 500, 'Assumed', 'Monthly patient marketing budget Year 5'],
+      ['freePatients', 'Unpaid new patients in month 1', '', 0, 0, 200, 1, 'Optional; on top of those won by marketing', 'Unpaid new patients in month 1 from clinics and word of mouth'],
+      ['freeGrowthPct', 'Monthly growth in unpaid patients', '%', 0, 0, 30, 0.5, 'Assumed', 'Monthly compound growth in unpaid patient referrals'],
+      ['maxPatients', 'Most new patients per month', '', 200, 10, 1500, 10, 'Your ceiling; budget beyond it is not spent', 'Platform operating capacity ceiling in service zones'],
+    ],
+  },
+  {
+    id: 'visits', title: 'Visits',
+    rows: [
+      ['visitsPerPatient', 'Visits per patient', '', 12, 1, 60, 1, 'Assumed; includes the First Assessment', 'Average dressing change cycle (12 visits per healing cohort)'],
+      ['visitsPerMonth', 'Visits per patient per month', '', 10, 1, 30, 1, 'Spec: a dressing change every 2 to 3 days', 'Clinical cadence: dressing change every 2 to 3 days'],
+      ['officeHoursPct', 'Visits wanted in office hours', '%', 60, 0, 100, 5, 'Assumed; only full-timers can take these', 'Visits requested during 9am-5pm office hours'],
+      ['lateCancelPct', 'Late cancellations and no-shows', '%', 4, 0, 30, 1, 'The booking fee is forfeited, half to UNICSMED', 'Estimated no-show rate with forfeited booking fee'],
+    ],
+  },
+  {
+    id: 'recruiting_nurses', title: 'Recruiting nurses directly',
+    rows: [
+      ['nurseCost', 'Cost per conversion, one new nurse', 'RM', 200, 5, 5000, 10, 'Assumed; new nurses = budget divided by this, rounded up', 'Cost per conversion, one new nurse via job boards and ads'],
+      ['nurseBudgetEarly', 'Recruitment budget per month, years 1 and 2', 'RM', 200, 0, 50000, 50, 'Assumed; RM200 finds one nurse a month', 'Nurse recruitment budget per month, Years 1 and 2'],
+      ['nurseBudgetLater', 'Recruitment budget per month, years 3 to 5', 'RM', 400, 0, 50000, 50, 'Assumed', 'Nurse recruitment budget per month, Years 3 to 5'],
+      ['ftSharePct', 'New nurses who work full-time', '%', 25, 0, 100, 5, 'Assumed; includes those from partners', 'Share of new providers working full-time'],
+      ['doctorCost', 'Cost per conversion, one new doctor', 'RM', 400, 0, 10000, 50, 'Assumed', 'Cost per conversion for registered doctor onboarding'],
+      ['onboardingCost', 'Cost to onboard any provider', 'RM', 150, 0, 1000, 10, 'Selfie and ID check, review time', 'Credential verification, background check and screening'],
+    ],
+  },
+  {
+    id: 'partner_programme', title: 'Partner programme for recruiting nurses',
+    rows: [
+      ['partnersStart', 'Partners at launch', '', 3, 0, 200, 1, 'Assumed', 'Recruitment affiliate partners signed at launch'],
+      ['partnersJoining', 'Partners joining per month', '', 0.5, 0, 20, 0.1, '0.5 means one every two months', 'Net new recruitment affiliate partners per month'],
+      ['partnersLeavingPct', 'Partners leaving per month', '%', 3, 0, 30, 0.5, 'Assumed', 'Monthly partner churn rate'],
+      ['nursesPerPartner', 'Nurses each partner brings per month', '', 0.2, 0, 5, 0.05, '0.2 means one every five months', 'Nurses each partner recruits per month'],
+      ['partnerDoctorPct', 'Doctors among the people partners bring', '%', 5, 0, 100, 1, 'Assumed; the rest are nurses', 'Share of the people partners bring who are doctors'],
+      ['tier1Pay', 'Tier 1, pays a month', 'RM', 5, 0, 1000, 1, 'Assumed; fixed amount out of the subscription', 'Fixed RM a month by tier, Tiers 1 to 3'],
+      ['tier2Pay', 'Tier 2, pays a month', 'RM', 10, 0, 1000, 1, 'Assumed; fixed amount out of the subscription', 'Fixed RM a month at Tier 2'],
+      ['tier3Pay', 'Tier 3, pays a month', 'RM', 15, 0, 1000, 1, 'Assumed; fixed amount out of the subscription', 'Fixed RM a month at Tier 3'],
+      ['tier1From', 'Tier 1 starts at', '', 5, 1, 1000, 1, 'Active paying subscribers the partner referred', 'Active subscribers a partner needs for Tier 1'],
+      ['tier2From', 'Tier 2 starts at', '', 21, 1, 1000, 1, 'Active paying subscribers the partner referred', 'Active subscribers a partner needs for Tier 2'],
+      ['tier3From', 'Tier 3 starts at', '', 51, 1, 1000, 1, 'Active paying subscribers the partner referred', 'Active subscribers a partner needs for Tier 3'],
+    ],
+    choices: [
+      ['affiliates', 'Partner programme', true, [{ value: false, label: 'Off' }, { value: true, label: 'On' }], 'Enable or disable the affiliate partner recruitment channel', 'Partner recruitment affiliate programme toggle'],
+      ['commissionPerSubscriber', 'Commission is paid as', true, [{ value: true, label: 'Per active subscriber' }, { value: false, label: 'One sum for the tier' }], 'Either way it is a fixed RM amount a month', 'Fixed amount per subscriber, or one fixed sum per tier'],
+    ],
+  },
+  {
+    id: 'ft_providers', title: 'Full-time nurses, freelance',
+    rows: [
+      ['ftStart', 'At launch', '', 4, 0, 200, 1, 'Assumed', 'Full-time providers recruited at launch'],
+      ['ftLeavingPct', 'Leaving per month', '%', 3, 0, 20, 0.5, 'Assumed', 'Monthly attrition rate of full-time providers'],
+      ['ftPerDay', 'Patients a day per full-time nurse', '', 4, 0.5, 12, 0.5, 'Assumed; published home nursing figures run from about 4 to 7', 'Patients a full-timer can see in a day'],
+      ['ftDays', 'Days a month per full-time nurse', '', 22, 1, 31, 1, 'Assumed', 'Days a month a full-timer works'],
+      ['ftIncome', 'Income each needs a month', 'RM', 4000, 1700, 12000, 100, 'Assumed; they have no other salary', 'Monthly earnings a full-time freelance nurse needs'],
+    ],
+  },
+  {
+    id: 'pt_nurses', title: 'Part-time nurses, after work hours',
+    rows: [
+      ['ptStart', 'At launch', '', 10, 0, 200, 1, 'Assumed', 'Part-time nurses available after hours at launch'],
+      ['ptLeavingPct', 'Leaving per month', '%', 3, 0, 20, 0.5, 'Assumed', 'Monthly turnover of freelance nurses'],
+      ['ptPerDay', 'Patients a day per part-time nurse', '', 2, 0.5, 12, 0.5, 'Assumed; evenings and weekends', 'Patients a part-time nurse can see on a working evening'],
+      ['ptDays', 'Days a month per part-time nurse', '', 8, 1, 31, 1, 'Assumed', 'Days a month a part-time nurse works'],
+    ],
+  },
+  {
+    id: 'pt_doctors', title: 'Part-time doctors, after work hours',
+    rows: [
+      ['docStart', 'At launch', '', 2, 0, 100, 1, 'Assumed', 'Part-time registered doctors available at launch'],
+      ['docJoining', 'Joining per month', '', 0.5, 0, 20, 0.5, '0.5 means one every two months', 'Net new doctors joining per month'],
+      ['docLeavingPct', 'Leaving per month', '%', 3, 0, 20, 0.5, 'Assumed', 'Monthly turnover of freelance doctors'],
+      ['docPerDay', 'Patients a day per doctor', '', 2, 0.5, 12, 0.5, 'Assumed; evenings and weekends', 'Patients a doctor can see on a working evening'],
+      ['docDays', 'Days a month per doctor', '', 5, 1, 31, 1, 'Assumed', 'Days a month a doctor works'],
+      ['doctorSharePct', 'Visits that need a doctor', '%', 5, 0, 50, 1, 'Assumed; confirm with clinical lead', 'Share of visits needing doctor debridement or surgical review'],
+      ['doctorFee', 'Doctor visit fee', 'RM', 400, 100, 1200, 10, 'Market check: RM150 to RM450 plus a house call fee', 'Market check: RM150 to RM450 plus house call fee'],
+      ['doctorChargePct', 'Doctor admin charge, share of booking fee', '%', 50, 0, 100, 1, 'Same rule as for nurses', 'Share of the booking fee on doctor visits kept by UNICSMED'],
+      ['minDoctorPay', 'Lowest pay per visit doctors accept', 'RM', 250, 50, 800, 10, 'Assumed', 'Floor pay acceptable to freelance medical officers'],
+    ],
+  },
+  {
+    id: 'team_pay', title: 'Core team pay per month',
+    rows: [
+      ['teamY1', 'Year 1', 'RM', 5000, 0, 150000, 500, 'Bootstrap; total for everyone, before EPF', 'Bootstrap core founder pay in Year 1'],
+      ['teamY2', 'Year 2', 'RM', 8000, 0, 150000, 500, 'Bootstrap', 'Bootstrap core team pay in Year 2'],
+      ['teamY3', 'Year 3', 'RM', 15000, 0, 150000, 500, 'Assumed', 'Standard core team pay in Year 3'],
+      ['teamY4', 'Year 4', 'RM', 20000, 0, 150000, 500, 'Assumed', 'Scaled core team pay in Year 4'],
+      ['teamY5', 'Year 5', 'RM', 25000, 0, 150000, 500, 'Assumed', 'Mature core team pay in Year 5'],
+      ['employerPct', 'EPF, SOCSO and EIS on top', '%', 15, 0, 30, 0.5, '13% + 1.75% + 0.2% for pay up to RM5,000', 'Statutory employer contributions: EPF 13%, SOCSO 1.75%, EIS 0.2%'],
+    ],
+  },
+  {
+    id: 'extra_staff', title: 'Extra staff as traction grows',
+    rows: [
+      ['visitsPerHire', 'Add one person for every', '', 500, 50, 5000, 50, 'Visits a month', 'Operational visits required to justify 1 additional employee'],
+      ['hirePay', 'Pay per person per month', 'RM', 3500, 1700, 15000, 100, 'Assumed; before EPF', 'Base monthly salary for operational support hires'],
+      ['firstHireMonth', 'Earliest month to hire', '', 25, 1, 61, 1, '25 is the start of year 3; 61 means never', 'Earliest month to hire non-founder staff (Month 25)'],
+    ],
+  },
+  {
+    id: 'office_running', title: 'Office and other running costs',
+    rows: [
+      ['officeStartMonth', 'Office starts in month', '', 25, 1, 61, 1, '25 is the start of year 3; 61 means never', 'Month physical office opens (Month 25 / Year 3)'],
+      ['officeRent', 'Office rent and utilities per month', 'RM', 3500, 0, 40000, 100, 'Assumed', 'Monthly office rent and utilities starting in Year 3'],
+      ['officeSetup', 'Deposit and setup, one-off', 'RM', 15000, 0, 300000, 1000, 'Assumed; paid when the office starts', 'One-off office rental deposit, renovation, and furniture'],
+      ['otherRunning', 'Insurance, accounting, phones per month', 'RM', 2000, 0, 40000, 100, 'Assumed; needed from day one', 'Accounting, telecom, secretarial, and operational running costs'],
+      ['penTest', 'Penetration test per year', 'RM', 35000, 0, 150000, 1000, 'Spec requires one yearly; get quotes', 'Annual third-party penetration testing budget'],
+    ],
+  },
+  {
+    id: 'hosting', title: 'Hosting',
+    rows: [
+      ['otherSoftwareUsd', 'Email, monitoring and backups per month', 'USD', 50, 0, 2000, 5, 'Assumed', 'Email, DNS, monitoring, logging and backup tools'],
+      ['mbPerVisit', 'Wound photos stored per visit', 'MB', 10, 0, 200, 1, 'Assumed', 'Average photo storage generated per clinical visit'],
+      ['usdRate', 'Ringgit per US dollar', 'RM', 4.16, 3, 6, 0.01, 'Rate on 29 Dec 2026', 'MYR per USD foreign exchange rate'],
+    ],
+    choices: [
+      ['useCloudflare', 'Hosting company', false, [{ value: false, label: 'Render' }, { value: true, label: 'Cloudflare' }], 'Render container hosting vs Cloudflare Workers & R2', 'Render container hosting vs Cloudflare Workers published rates'],
+    ],
+  },
+  {
+    id: 'products', title: 'Dressings and products',
+    rows: [
+      ['consumables', 'Consumables billed per visit', 'RM', 40, 0, 300, 5, 'Assumed', 'Average dressing material bill per visit'],
+      ['boughtViaUnicsmedPct', 'Bought through UNICSMED', '%', 70, 0, 100, 5, 'Assumed', 'Share of nurses purchasing supplies through UNICSMED store'],
+      ['productMarginPct', 'Margin over dealer price', '%', 25, 0, 60, 1, 'Share of the price to providers', 'Wholesale-to-retail margin on dressings'],
+      ['shippingPct', 'Shipping and handling', '%', 8, 0, 30, 1, 'Share of the price to providers', 'Courier delivery and handling fee'],
+    ],
+  },
+  {
+    id: 'visit_costs', title: 'Cost of each visit',
+    rows: [
+      ['gatewayPct', 'Payment fee, percentage', '%', 1.5, 0, 5, 0.1, 'Market check: wallets 1.5%', 'Market check: payment gateway schedule (wallets 1.5%)'],
+      ['gatewayFlat', 'Payment fee, flat, per payment', 'RM', 1, 0, 3, 0.05, 'One payment per booking', 'Standard payment processing per-transaction charge'],
+      ['messaging', 'WhatsApp, codes and maps', 'RM', 1.5, 0, 10, 0.5, 'Assumed', 'Transactional WhatsApp and SMS provider rates'],
+      ['insurance', 'Insurance and incident reserve', 'RM', 3, 0, 30, 0.5, 'Assumed; get a broker quote', 'Malpractice indemnity and incident reserve estimate'],
+      ['refundPct', 'Booking fees refunded', '%', 1.5, 0, 10, 0.5, 'Share of booking fees', 'Share of booking fees refunded to patients'],
+    ],
+  },
+  {
+    id: 'launch_funding', title: 'Launch and funding',
+    rows: [
+      ['build', 'Build and integration, one-off', 'RM', 180000, 0, 1500000, 5000, 'Assumed; lower it if you build in AI Studio yourself', 'Software platform build and integration investment'],
+      ['legal', 'Legal and licensing, one-off', 'RM', 50000, 0, 500000, 5000, 'Assumed', 'Act 586, MDA, and freelance contract counsel retainer'],
+      ['preLaunchMonths', 'Months before first visit', '', 4, 0, 24, 1, 'Half of year 1 running costs are paid in this time', 'Setup and regulatory preparation lead time'],
+      ['funding', 'Money UNICSMED can commit', 'RM', 800000, 0, 5000000, 10000, 'Your decision', 'Capital allocation decision from UNICSMED board'],
+      ['requiredReturnPct', 'Return UNICSMED requires per year', '%', 15, 0, 40, 1, 'Used to discount later cash', 'Corporate target rate of return (15% per annum)'],
+    ],
+  },
+];
 
-  // Patient marketing
-  patientCost: 120,
-  patientBudgetY1: 3000,
-  patientBudgetY2: 7000,
-  patientBudgetY3: 15000,
-  patientBudgetY4: 20000,
-  patientBudgetY5: 20000,
-  freePatients: 5,
-  freeGrowthPct: 5,
-  maxPatients: 200,
+export const INPUT_CATEGORIES: InputCategory[] = GROUPS.map(({ id, title, rows, choices = [] }) => ({
+  id,
+  title,
+  description: '',
+  fields: rows.map(([key, label, unit, base, min, max, step, helpText]) => ({ key, label, groupTitle: title, unit, base, min, max, step, helpText })),
+  choices: choices.map(([key, label, base, options, helpText]) => ({ key, label, groupTitle: title, options, base, helpText })),
+}));
 
-  // Visits
-  visitsPerPatient: 12,
-  visitsPerMonth: 10,
-  officeHoursPct: 60,
-  lateCancelPct: 4,
+export const BASE_INPUTS = {
+  ...Object.fromEntries(GROUPS.flatMap((g) => [...g.rows.map((r) => [r[0], r[3]]), ...(g.choices ?? []).map((c) => [c[0], c[2]])])),
+  feeScale: 1, // hidden; used only by the risk simulation
+} as Inputs;
 
-  // Recruiting nurses directly
-  nurseCost: 200,
-  nurseBudgetEarly: 200,
-  nurseBudgetLater: 400,
-  ftSharePct: 25,
-  doctorCost: 400,
-  onboardingCost: 150,
-
-  // Partner programme for recruiting nurses
-  affiliates: true,
-  partnersStart: 3,
-  partnersJoining: 0.5,
-  partnersLeavingPct: 3,
-  nursesPerPartner: 0.2,
-  commissionBase: 0,
-  tier1Pct: 10,
-  tier2Pct: 15,
-  tier2From: 50,
-  tier3Pct: 20,
-  tier3From: 150,
-
-  // Full-time providers, not doctors
-  ftStart: 4,
-  ftLeavingPct: 3,
-  ftVisits: 80,
-  ftIncome: 4000,
-  travelPay: 20,
-  ftSalaried: false,
-
-  // Part-time nurses, after work hours
-  ptStart: 10,
-  ptLeavingPct: 3,
-  ptVisits: 16,
-
-  // Part-time doctors, after work hours
-  docStart: 2,
-  docJoining: 0.5,
-  docLeavingPct: 3,
-  docVisits: 10,
-
-  // Core team pay per month
-  teamY1: 5000,
-  teamY2: 8000,
-  teamY3: 15000,
-  teamY4: 20000,
-  teamY5: 25000,
-  employerPct: 15,
-
-  // Extra staff as traction grows
-  visitsPerHire: 500,
-  hirePay: 3500,
-  firstHireMonth: 25,
-
-  // Office and other running costs
-  officeStartMonth: 25,
-  officeRent: 3500,
-  officeSetup: 15000,
-  otherRunning: 2000,
-  penTest: 35000,
-
-  // Hosting
-  otherSoftwareUsd: 50,
-  mbPerVisit: 10,
-  usdRate: 4.16,
-  useCloudflare: false,
-
-  // Dressings and products
-  consumables: 40,
-  boughtViaUnicsmedPct: 70,
-  productMarginPct: 25,
-  shippingPct: 8,
-
-  // Cost of each visit
-  gatewayPct: 1.5,
-  gatewayFlat: 1,
-  messaging: 1.5,
-  insurance: 3,
-  refundPct: 1.5,
-
-  // Launch and funding
-  build: 180000,
-  legal: 50000,
-  preLaunchMonths: 4,
-  funding: 800000,
-  requiredReturnPct: 15,
-  feeScale: 1,
-};
-
-export const DEFAULT_INPUTS: Inputs = BASE_INPUTS;
-
-export const CAUTIOUS_INPUTS: Inputs = {
-  ...BASE_INPUTS,
-  adminChargePct: 22,
-  patientCost: 200,
-  freePatients: 3,
-  freeGrowthPct: 3,
-  maxPatients: 120,
-  visitsPerPatient: 8,
-  nursesPerPartner: 0.1,
-  ftVisits: 60,
-  ptVisits: 12,
-  build: 250000,
-  preLaunchMonths: 6,
-};
-
-export const AMBITIOUS_INPUTS: Inputs = {
-  ...BASE_INPUTS,
-  patientCost: 90,
-  patientBudgetY1: 4500,
-  patientBudgetY2: 10500,
-  patientBudgetY3: 22500,
-  patientBudgetY4: 30000,
-  patientBudgetY5: 30000,
-  freePatients: 10,
-  freeGrowthPct: 7,
-  maxPatients: 350,
-  visitsPerPatient: 14,
-  partnersJoining: 1,
-  nursesPerPartner: 0.4,
-};
+export const DEFAULT_ASSUMPTIONS_METADATA = Object.fromEntries(
+  GROUPS.flatMap((g) => [...g.rows.map((r) => [r[0], r[8]]), ...(g.choices ?? []).map((c) => [c[0], c[5]])]).map(([key, note]) => [key, { source: 'Estimate', note }]),
+) as AssumptionsMetadataMap;
 
 export const PRESET_SCENARIOS: ScenarioPreset[] = [
-  {
-    id: 'base',
-    name: 'Base case',
-    description: 'Two provider types, bootstrap team costs in Y1-2, partner programme and office in Y3.',
-    inputs: BASE_INPUTS,
-  },
+  { id: 'base', name: 'Base case', description: 'Bootstrap team in years 1 and 2, with the partner programme from launch.', inputs: BASE_INPUTS },
   {
     id: 'cautious',
     name: 'Cautious',
-    description: 'Higher cost to find new patients, smaller cohort sizes, reduced partner effectiveness, and higher launch expenses.',
-    inputs: CAUTIOUS_INPUTS,
+    description: 'Lower admin charge, costlier patients, fewer visits and a later, dearer launch.',
+    inputs: {
+      ...BASE_INPUTS, adminChargePct: 40, doctorChargePct: 40, patientCost: 200, maxPatients: 120, visitsPerPatient: 8, nursesPerPartner: 0.1,
+      ftPerDay: 3, ptDays: 6, build: 250000, preLaunchMonths: 6,
+    },
   },
   {
     id: 'ambitious',
     name: 'Ambitious',
-    description: 'Strong marketing efficiency, high organic patient referral growth, active recruitment partners, and longer patient care cycles.',
-    inputs: AMBITIOUS_INPUTS,
+    description: 'Higher admin charge, cheaper and larger patient marketing, more visits and more active partners.',
+    inputs: {
+      ...BASE_INPUTS, adminChargePct: 75, doctorChargePct: 75, patientCost: 90, patientBudgetY1: 4500, patientBudgetY2: 10500, patientBudgetY3: 22500,
+      patientBudgetY4: 30000, patientBudgetY5: 30000, maxPatients: 350, visitsPerPatient: 14, partnersJoining: 1, nursesPerPartner: 0.4,
+    },
   },
 ];
-
-export const INPUT_CATEGORIES: InputCategory[] = [
-  {
-    id: 'prices',
-    title: 'Prices and admin charge',
-    description: 'Visit pricing tiers, booking fee, platform commission, and minimum nurse remuneration.',
-    fields: [
-      { key: 'basicFee', label: 'Basic Dressing fee', groupTitle: 'Prices and admin charge', unit: 'RM', base: 160, min: 60, max: 400, step: 5, helpText: 'Market check: from RM150 to RM160' },
-      { key: 'advancedFee', label: 'Advanced Wound Care fee', groupTitle: 'Prices and admin charge', unit: 'RM', base: 220, min: 80, max: 500, step: 5, helpText: 'Assumed; spec leaves it to be set' },
-      { key: 'specialistFee', label: 'Specialist (NPWT) fee', groupTitle: 'Prices and admin charge', unit: 'RM', base: 320, min: 100, max: 800, step: 10, helpText: 'Assumed; confirm with clinical lead' },
-      { key: 'assessmentFee', label: 'First Assessment fee', groupTitle: 'Prices and admin charge', unit: 'RM', base: 200, min: 0, max: 500, step: 5, helpText: 'Assumed; required for every new patient' },
-      { key: 'bookingFee', label: 'Booking fee, paid when booking', groupTitle: 'Prices and admin charge', unit: 'RM', base: 50, min: 0, max: 300, step: 5, helpText: 'Spec: RM50; also the base for partner commission' },
-      { key: 'basicSharePct', label: 'Follow-ups at Basic tier', groupTitle: 'Prices and admin charge', unit: '%', base: 50, min: 0, max: 100, step: 1, helpText: 'Share of recurring follow-up visits' },
-      { key: 'advancedSharePct', label: 'Follow-ups at Advanced tier', groupTitle: 'Prices and admin charge', unit: '%', base: 40, min: 0, max: 100, step: 1, helpText: 'The rest are Specialist' },
-      { key: 'adminChargePct', label: 'Admin charge on visit fees', groupTitle: 'Prices and admin charge', unit: '%', base: 25, min: 5, max: 60, step: 1, helpText: 'Open question in the spec' },
-      { key: 'minNursePay', label: 'Lowest pay per visit nurses accept', groupTitle: 'Prices and admin charge', unit: 'RM', base: 110, min: 40, max: 300, step: 5, helpText: 'Assumed; ask 10 providers before launch' },
-    ],
-    choices: [
-      {
-        key: 'bookingFeeOnTop',
-        label: 'How the booking fee is charged',
-        groupTitle: 'Prices and admin charge',
-        options: [
-          { value: false, label: 'Credited against the bill' },
-          { value: true, label: 'Charged on top, kept by UNICSMED' },
-        ],
-        base: false,
-        falseLabel: 'Credited against the bill',
-        trueLabel: 'Charged on top, kept by UNICSMED',
-        helpText: 'Whether booking fee is credited against treatment or charged on top',
-      },
-      {
-        key: 'chargeOnConsumables',
-        label: 'Admin charge on consumables',
-        groupTitle: 'Prices and admin charge',
-        options: [
-          { value: false, label: 'No' },
-          { value: true, label: 'Yes' },
-        ],
-        base: false,
-        falseLabel: 'No',
-        trueLabel: 'Yes',
-        helpText: 'Take platform admin charge percentage on dressing products',
-      },
-    ],
-  },
-  {
-    id: 'patient_marketing',
-    title: 'Patient marketing',
-    description: 'Patient marketing budgets per month across years 1-5, cost per conversion, and unpaid patient referrals.',
-    fields: [
-      { key: 'patientCost', label: 'Cost per conversion, one new patient', groupTitle: 'Patient marketing', unit: 'RM', base: 120, min: 5, max: 2000, step: 5, helpText: 'Assumed; total ad spend divided by new paying patients' },
-      { key: 'patientBudgetY1', label: 'Marketing budget per month, year 1', groupTitle: 'Patient marketing', unit: 'RM', base: 3000, min: 0, max: 200000, step: 500, helpText: 'Assumed' },
-      { key: 'patientBudgetY2', label: 'Marketing budget per month, year 2', groupTitle: 'Patient marketing', unit: 'RM', base: 7000, min: 0, max: 200000, step: 500, helpText: 'Assumed' },
-      { key: 'patientBudgetY3', label: 'Marketing budget per month, year 3', groupTitle: 'Patient marketing', unit: 'RM', base: 15000, min: 0, max: 200000, step: 500, helpText: 'Assumed' },
-      { key: 'patientBudgetY4', label: 'Marketing budget per month, year 4', groupTitle: 'Patient marketing', unit: 'RM', base: 20000, min: 0, max: 200000, step: 500, helpText: 'Assumed' },
-      { key: 'patientBudgetY5', label: 'Marketing budget per month, year 5', groupTitle: 'Patient marketing', unit: 'RM', base: 20000, min: 0, max: 200000, step: 500, helpText: 'Assumed' },
-      { key: 'freePatients', label: 'Unpaid new patients in month 1', groupTitle: 'Patient marketing', unit: '', base: 5, min: 0, max: 200, step: 1, helpText: 'Assumed; clinic referrals and word of mouth' },
-      { key: 'freeGrowthPct', label: 'Monthly growth in unpaid patients', groupTitle: 'Patient marketing', unit: '%', base: 5, min: 0, max: 30, step: 0.5, helpText: 'Assumed' },
-      { key: 'maxPatients', label: 'Most new patients per month', groupTitle: 'Patient marketing', unit: '', base: 200, min: 10, max: 1500, step: 10, helpText: 'Your ceiling; budget beyond it is not spent' },
-    ],
-  },
-  {
-    id: 'visits',
-    title: 'Visits',
-    description: 'Visits per patient episode, monthly frequency, office hours preference, and late cancellations.',
-    fields: [
-      { key: 'visitsPerPatient', label: 'Visits per patient', groupTitle: 'Visits', unit: '', base: 12, min: 1, max: 60, step: 1, helpText: 'Assumed; includes the First Assessment' },
-      { key: 'visitsPerMonth', label: 'Visits per patient per month', groupTitle: 'Visits', unit: '', base: 10, min: 1, max: 30, step: 1, helpText: 'Spec: a dressing change every 2 to 3 days' },
-      { key: 'officeHoursPct', label: 'Visits wanted in office hours', groupTitle: 'Visits', unit: '%', base: 60, min: 0, max: 100, step: 5, helpText: 'Assumed; only full-timers can take these' },
-      { key: 'lateCancelPct', label: 'Late cancellations and no-shows', groupTitle: 'Visits', unit: '%', base: 4, min: 0, max: 30, step: 1, helpText: 'The booking fee is forfeited, half to UNICSMED' },
-    ],
-  },
-  {
-    id: 'recruiting_nurses',
-    title: 'Recruiting nurses directly',
-    description: 'Direct recruitment budget, provider cost per conversion, onboarding, and full-time proportion.',
-    fields: [
-      { key: 'nurseCost', label: 'Cost per conversion, one new nurse', groupTitle: 'Recruiting nurses directly', unit: 'RM', base: 200, min: 5, max: 5000, step: 10, helpText: 'Assumed; job ads divided by nurses who start' },
-      { key: 'nurseBudgetEarly', label: 'Recruitment budget per month, years 1 and 2', groupTitle: 'Recruiting nurses directly', unit: 'RM', base: 200, min: 0, max: 50000, step: 50, helpText: 'Assumed; RM200 finds one nurse a month' },
-      { key: 'nurseBudgetLater', label: 'Recruitment budget per month, years 3 to 5', groupTitle: 'Recruiting nurses directly', unit: 'RM', base: 400, min: 0, max: 50000, step: 50, helpText: 'Assumed' },
-      { key: 'ftSharePct', label: 'New nurses who work full-time', groupTitle: 'Recruiting nurses directly', unit: '%', base: 25, min: 0, max: 100, step: 5, helpText: 'Assumed; includes those from partners' },
-      { key: 'doctorCost', label: 'Cost per conversion, one new doctor', groupTitle: 'Recruiting nurses directly', unit: 'RM', base: 400, min: 0, max: 10000, step: 50, helpText: 'Assumed' },
-      { key: 'onboardingCost', label: 'Cost to onboard any provider', groupTitle: 'Recruiting nurses directly', unit: 'RM', base: 150, min: 0, max: 1000, step: 10, helpText: 'Selfie and ID check, review time' },
-    ],
-  },
-  {
-    id: 'partner_programme',
-    title: 'Partner programme for recruiting nurses',
-    description: 'Tiered affiliate partner commission programme for external nurse recruiters and clinics.',
-    fields: [
-      { key: 'partnersStart', label: 'Partners at launch', groupTitle: 'Partner programme for recruiting nurses', unit: '', base: 3, min: 0, max: 200, step: 1, helpText: 'Assumed' },
-      { key: 'partnersJoining', label: 'Partners joining per month', groupTitle: 'Partner programme for recruiting nurses', unit: '', base: 0.5, min: 0, max: 20, step: 0.1, helpText: '0.5 means one every two months' },
-      { key: 'partnersLeavingPct', label: 'Partners leaving per month', groupTitle: 'Partner programme for recruiting nurses', unit: '%', base: 3, min: 0, max: 30, step: 0.5, helpText: 'Assumed' },
-      { key: 'nursesPerPartner', label: 'Nurses each partner brings per month', groupTitle: 'Partner programme for recruiting nurses', unit: '', base: 0.2, min: 0, max: 5, step: 0.05, helpText: '0.2 means one every five months' },
-      { key: 'tier1Pct', label: 'Bronze commission', groupTitle: 'Partner programme for recruiting nurses', unit: '%', base: 10, min: 0, max: 60, step: 0.5, helpText: 'Assumed; from the first booking' },
-      { key: 'tier2Pct', label: 'Silver commission', groupTitle: 'Partner programme for recruiting nurses', unit: '%', base: 15, min: 0, max: 60, step: 0.5, helpText: 'Assumed' },
-      { key: 'tier2From', label: 'Silver starts at', groupTitle: 'Partner programme for recruiting nurses', unit: '', base: 50, min: 1, max: 2000, step: 5, helpText: 'Bookings a month by the partner’s nurses' },
-      { key: 'tier3Pct', label: 'Gold commission', groupTitle: 'Partner programme for recruiting nurses', unit: '%', base: 20, min: 0, max: 60, step: 0.5, helpText: 'Assumed' },
-      { key: 'tier3From', label: 'Gold starts at', groupTitle: 'Partner programme for recruiting nurses', unit: '', base: 150, min: 1, max: 5000, step: 10, helpText: 'Bookings a month by the partner’s nurses' },
-    ],
-    choices: [
-      {
-        key: 'affiliates',
-        label: 'Partner programme',
-        groupTitle: 'Partner programme for recruiting nurses',
-        options: [
-          { value: false, label: 'Off' },
-          { value: true, label: 'On' },
-        ],
-        base: true,
-        falseLabel: 'Off',
-        trueLabel: 'On',
-        helpText: 'Enable or disable the affiliate partner recruitment channel',
-      },
-      {
-        key: 'commissionBase',
-        label: 'Commission is a share of',
-        groupTitle: 'Partner programme for recruiting nurses',
-        options: [
-          { value: 0, label: 'The booking fee' },
-          { value: 1, label: 'The whole visit fee' },
-          { value: 2, label: 'UNICSMED’s admin charge' },
-        ],
-        base: 0,
-        helpText: 'Select what baseline figure the affiliate commission percentage is calculated on',
-      },
-    ],
-  },
-  {
-    id: 'ft_providers',
-    title: 'Full-time providers, not doctors',
-    description: 'Full-time providers taking visits during both office hours and after hours.',
-    fields: [
-      { key: 'ftStart', label: 'At launch', groupTitle: 'Full-time providers, not doctors', unit: '', base: 4, min: 0, max: 200, step: 1, helpText: 'Assumed' },
-      { key: 'ftLeavingPct', label: 'Leaving per month', groupTitle: 'Full-time providers, not doctors', unit: '%', base: 3, min: 0, max: 20, step: 0.5, helpText: 'Assumed' },
-      { key: 'ftVisits', label: 'Visits each can do per month', groupTitle: 'Full-time providers, not doctors', unit: '', base: 80, min: 5, max: 150, step: 1, helpText: 'Assumed; about 4 per working day' },
-      { key: 'ftIncome', label: 'Monthly income each needs, or salary', groupTitle: 'Full-time providers, not doctors', unit: 'RM', base: 4000, min: 1700, max: 12000, step: 100, helpText: 'Assumed; before EPF' },
-      { key: 'travelPay', label: 'Travel paid per visit, if on salary', groupTitle: 'Full-time providers, not doctors', unit: 'RM', base: 20, min: 0, max: 100, step: 5, helpText: 'Self-employed providers pay their own' },
-    ],
-    choices: [
-      {
-        key: 'ftSalaried',
-        label: 'How full-time providers are paid',
-        groupTitle: 'Full-time providers, not doctors',
-        options: [
-          { value: false, label: 'Per visit, less the admin charge' },
-          { value: true, label: 'Monthly salary; UNICSMED keeps the fee' },
-        ],
-        base: false,
-        falseLabel: 'Per visit, less the admin charge',
-        trueLabel: 'Monthly salary; UNICSMED keeps the fee',
-        helpText: 'Choose fee split vs monthly salary for full-time providers',
-      },
-    ],
-  },
-  {
-    id: 'pt_nurses',
-    title: 'Part-time nurses, after work hours',
-    description: 'Part-time nurses taking visits strictly after their normal work hours.',
-    fields: [
-      { key: 'ptStart', label: 'At launch', groupTitle: 'Part-time nurses, after work hours', unit: '', base: 10, min: 0, max: 200, step: 1, helpText: 'Assumed' },
-      { key: 'ptLeavingPct', label: 'Leaving per month', groupTitle: 'Part-time nurses, after work hours', unit: '%', base: 3, min: 0, max: 20, step: 0.5, helpText: 'Assumed' },
-      { key: 'ptVisits', label: 'Visits each can do per month', groupTitle: 'Part-time nurses, after work hours', unit: '', base: 16, min: 1, max: 60, step: 1, helpText: 'Assumed; about 4 per week' },
-    ],
-  },
-  {
-    id: 'pt_doctors',
-    title: 'Part-time doctors, after work hours',
-    description: 'Registered medical practitioners available for home visits requiring a doctor.',
-    fields: [
-      { key: 'docStart', label: 'At launch', groupTitle: 'Part-time doctors, after work hours', unit: '', base: 2, min: 0, max: 100, step: 1, helpText: 'Assumed' },
-      { key: 'docJoining', label: 'Joining per month', groupTitle: 'Part-time doctors, after work hours', unit: '', base: 0.5, min: 0, max: 20, step: 0.5, helpText: '0.5 means one every two months' },
-      { key: 'docLeavingPct', label: 'Leaving per month', groupTitle: 'Part-time doctors, after work hours', unit: '%', base: 3, min: 0, max: 20, step: 0.5, helpText: 'Assumed' },
-      { key: 'docVisits', label: 'Visits each can do per month', groupTitle: 'Part-time doctors, after work hours', unit: '', base: 10, min: 1, max: 60, step: 1, helpText: 'Assumed' },
-      { key: 'doctorSharePct', label: 'Visits that need a doctor', groupTitle: 'Part-time doctors, after work hours', unit: '%', base: 5, min: 0, max: 50, step: 1, helpText: 'Assumed; confirm with clinical lead' },
-      { key: 'doctorFee', label: 'Doctor visit fee', groupTitle: 'Part-time doctors, after work hours', unit: 'RM', base: 400, min: 100, max: 1200, step: 10, helpText: 'Market check: RM150 to RM450 plus a house call fee' },
-      { key: 'doctorChargePct', label: 'Admin charge on doctor fees', groupTitle: 'Part-time doctors, after work hours', unit: '%', base: 20, min: 5, max: 60, step: 1, helpText: 'Assumed' },
-      { key: 'minDoctorPay', label: 'Lowest pay per visit doctors accept', groupTitle: 'Part-time doctors, after work hours', unit: 'RM', base: 250, min: 50, max: 800, step: 10, helpText: 'Assumed' },
-    ],
-  },
-  {
-    id: 'team_pay',
-    title: 'Core team pay per month',
-    description: 'Bootstrap pay schedule for the core founders and management team in Years 1 to 5.',
-    fields: [
-      { key: 'teamY1', label: 'Year 1', groupTitle: 'Core team pay per month', unit: 'RM', base: 5000, min: 0, max: 150000, step: 500, helpText: 'Bootstrap; total for everyone, before EPF' },
-      { key: 'teamY2', label: 'Year 2', groupTitle: 'Core team pay per month', unit: 'RM', base: 8000, min: 0, max: 150000, step: 500, helpText: 'Bootstrap' },
-      { key: 'teamY3', label: 'Year 3', groupTitle: 'Core team pay per month', unit: 'RM', base: 15000, min: 0, max: 150000, step: 500, helpText: 'Assumed' },
-      { key: 'teamY4', label: 'Year 4', groupTitle: 'Core team pay per month', unit: 'RM', base: 20000, min: 0, max: 150000, step: 500, helpText: 'Assumed' },
-      { key: 'teamY5', label: 'Year 5', groupTitle: 'Core team pay per month', unit: 'RM', base: 25000, min: 0, max: 150000, step: 500, helpText: 'Assumed' },
-      { key: 'employerPct', label: 'EPF, SOCSO and EIS on top', groupTitle: 'Core team pay per month', unit: '%', base: 15, min: 0, max: 30, step: 0.5, helpText: '13% + 1.75% + 0.2% for pay up to RM5,000' },
-    ],
-  },
-  {
-    id: 'extra_staff',
-    title: 'Extra staff as traction grows',
-    description: 'Operational hiring triggered automatically by monthly completed visit milestones.',
-    fields: [
-      { key: 'visitsPerHire', label: 'Add one person for every', groupTitle: 'Extra staff as traction grows', unit: '', base: 500, min: 50, max: 5000, step: 50, helpText: 'Visits a month' },
-      { key: 'hirePay', label: 'Pay per person per month', groupTitle: 'Extra staff as traction grows', unit: 'RM', base: 3500, min: 1700, max: 15000, step: 100, helpText: 'Assumed; before EPF' },
-      { key: 'firstHireMonth', label: 'Earliest month to hire', groupTitle: 'Extra staff as traction grows', unit: '', base: 25, min: 1, max: 61, step: 1, helpText: '25 is the start of year 3; 61 means never' },
-    ],
-  },
-  {
-    id: 'office_running',
-    title: 'Office and other running costs',
-    description: 'Premise rental starting in Year 3, setup deposit, operational running costs, and cybersecurity audits.',
-    fields: [
-      { key: 'officeStartMonth', label: 'Office starts in month', groupTitle: 'Office and other running costs', unit: '', base: 25, min: 1, max: 61, step: 1, helpText: '25 is the start of year 3; 61 means never' },
-      { key: 'officeRent', label: 'Office rent and utilities per month', groupTitle: 'Office and other running costs', unit: 'RM', base: 3500, min: 0, max: 40000, step: 100, helpText: 'Assumed' },
-      { key: 'officeSetup', label: 'Deposit and setup, one-off', groupTitle: 'Office and other running costs', unit: 'RM', base: 15000, min: 0, max: 300000, step: 1000, helpText: 'Assumed; paid when the office starts' },
-      { key: 'otherRunning', label: 'Insurance, accounting, phones per month', groupTitle: 'Office and other running costs', unit: 'RM', base: 2000, min: 0, max: 40000, step: 100, helpText: 'Assumed; needed from day one' },
-      { key: 'penTest', label: 'Penetration test per year', groupTitle: 'Office and other running costs', unit: 'RM', base: 35000, min: 0, max: 150000, step: 1000, helpText: 'Spec requires one yearly; get quotes' },
-    ],
-  },
-  {
-    id: 'hosting',
-    title: 'Hosting',
-    description: 'Cloud hosting on Render or Cloudflare using published pricing models.',
-    fields: [
-      { key: 'otherSoftwareUsd', label: 'Email, monitoring and backups per month', groupTitle: 'Hosting', unit: 'USD', base: 50, min: 0, max: 2000, step: 5, helpText: 'Assumed' },
-      { key: 'mbPerVisit', label: 'Wound photos stored per visit', groupTitle: 'Hosting', unit: 'MB', base: 10, min: 0, max: 200, step: 1, helpText: 'Assumed' },
-      { key: 'usdRate', label: 'Ringgit per US dollar', groupTitle: 'Hosting', unit: 'RM', base: 4.16, min: 3, max: 6, step: 0.01, helpText: 'Rate on 29 Dec 2026' },
-    ],
-    choices: [
-      {
-        key: 'useCloudflare',
-        label: 'Hosting company',
-        groupTitle: 'Hosting',
-        options: [
-          { value: false, label: 'Render' },
-          { value: true, label: 'Cloudflare' },
-        ],
-        base: false,
-        falseLabel: 'Render',
-        trueLabel: 'Cloudflare',
-        helpText: 'Render container hosting vs Cloudflare Workers & R2',
-      },
-    ],
-  },
-  {
-    id: 'products',
-    title: 'Dressings and products',
-    description: 'Direct sales of sterile wound dressings and medical supplies to nurses.',
-    fields: [
-      { key: 'consumables', label: 'Consumables billed per visit', groupTitle: 'Dressings and products', unit: 'RM', base: 40, min: 0, max: 300, step: 5, helpText: 'Assumed' },
-      { key: 'boughtViaUnicsmedPct', label: 'Bought through UNICSMED', groupTitle: 'Dressings and products', unit: '%', base: 70, min: 0, max: 100, step: 5, helpText: 'Assumed' },
-      { key: 'productMarginPct', label: 'Margin over dealer price', groupTitle: 'Dressings and products', unit: '%', base: 25, min: 0, max: 60, step: 1, helpText: 'Share of the price to providers' },
-      { key: 'shippingPct', label: 'Shipping and handling', groupTitle: 'Dressings and products', unit: '%', base: 8, min: 0, max: 30, step: 1, helpText: 'Share of the price to providers' },
-    ],
-  },
-  {
-    id: 'visit_costs',
-    title: 'Cost of each visit',
-    description: 'Payment gateway fees, messaging, malpractice insurance, and refund reserve.',
-    fields: [
-      { key: 'gatewayPct', label: 'Payment fee, percentage', groupTitle: 'Cost of each visit', unit: '%', base: 1.5, min: 0, max: 5, step: 0.1, helpText: 'Market check: wallets 1.5%' },
-      { key: 'gatewayFlat', label: 'Payment fee, flat, per payment', groupTitle: 'Cost of each visit', unit: 'RM', base: 1, min: 0, max: 3, step: 0.05, helpText: 'Two payments per visit' },
-      { key: 'messaging', label: 'WhatsApp, codes and maps', groupTitle: 'Cost of each visit', unit: 'RM', base: 1.5, min: 0, max: 10, step: 0.5, helpText: 'Assumed' },
-      { key: 'insurance', label: 'Insurance and incident reserve', groupTitle: 'Cost of each visit', unit: 'RM', base: 3, min: 0, max: 30, step: 0.5, helpText: 'Assumed; get a broker quote' },
-      { key: 'refundPct', label: 'Refunds and unpaid balances', groupTitle: 'Cost of each visit', unit: '%', base: 1.5, min: 0, max: 10, step: 0.5, helpText: 'Of the patient bill' },
-    ],
-  },
-  {
-    id: 'launch_funding',
-    title: 'Launch and funding',
-    description: 'Platform build, regulatory legal costs, pre-launch duration, and committed capital.',
-    fields: [
-      { key: 'build', label: 'Build and integration, one-off', groupTitle: 'Launch and funding', unit: 'RM', base: 180000, min: 0, max: 1500000, step: 5000, helpText: 'Assumed; lower it if you build in AI Studio yourself' },
-      { key: 'legal', label: 'Legal and licensing, one-off', groupTitle: 'Launch and funding', unit: 'RM', base: 50000, min: 0, max: 500000, step: 5000, helpText: 'Assumed' },
-      { key: 'preLaunchMonths', label: 'Months before first visit', groupTitle: 'Launch and funding', unit: '', base: 4, min: 0, max: 24, step: 1, helpText: 'Half of year 1 running costs are paid in this time' },
-      { key: 'funding', label: 'Money UNICSMED can commit', groupTitle: 'Launch and funding', unit: 'RM', base: 800000, min: 0, max: 5000000, step: 10000, helpText: 'Your decision' },
-      { key: 'requiredReturnPct', label: 'Return UNICSMED requires per year', groupTitle: 'Launch and funding', unit: '%', base: 15, min: 0, max: 40, step: 1, helpText: 'Used to discount later cash' },
-    ],
-  },
-];
-
-export const DEFAULT_ASSUMPTIONS_METADATA: AssumptionsMetadataMap = {
-  basicFee: { source: 'Estimate', note: 'Market check: local Klang Valley nursing from RM150 to RM160' },
-  advancedFee: { source: 'Estimate', note: 'Assumed tier premium for specialized dressing changes' },
-  specialistFee: { source: 'Estimate', note: 'Assumed NPWT specialist fee; subject to clinical lead review' },
-  assessmentFee: { source: 'Estimate', note: 'Required comprehensive initial patient assessment' },
-  bookingFee: { source: 'Estimate', note: 'Spec: RM50; also the base for partner commission' },
-  basicSharePct: { source: 'Estimate', note: 'Projected distribution based on typical chronic wound profiles' },
-  advancedSharePct: { source: 'Estimate', note: 'Projected distribution based on diabetic ulcer severity' },
-  adminChargePct: { source: 'Estimate', note: 'Target platform commission structure (25%)' },
-  minNursePay: { source: 'Estimate', note: 'Estimated floor pay acceptable to freelance staff nurses' },
-  bookingFeeOnTop: { source: 'Estimate', note: 'Booking fee credited vs charged on top policy' },
-  chargeOnConsumables: { source: 'Estimate', note: 'Platform commission applied to physical products' },
-  doctorSharePct: { source: 'Estimate', note: 'Share of visits needing doctor debridement or surgical review' },
-  doctorFee: { source: 'Estimate', note: 'Market check: RM150 to RM450 plus house call fee' },
-  doctorChargePct: { source: 'Estimate', note: 'Platform admin charge on doctor visit fees' },
-  minDoctorPay: { source: 'Estimate', note: 'Floor pay acceptable to freelance medical officers' },
-  patientCost: { source: 'Estimate', note: 'Patient advertising spend divided by new paying patients' },
-  patientBudgetY1: { source: 'Estimate', note: 'Monthly patient marketing budget covering Years 1 to 5' },
-  patientBudgetY2: { source: 'Estimate', note: 'Monthly patient marketing budget Year 2' },
-  patientBudgetY3: { source: 'Estimate', note: 'Monthly patient marketing budget Year 3' },
-  patientBudgetY4: { source: 'Estimate', note: 'Monthly patient marketing budget Year 4' },
-  patientBudgetY5: { source: 'Estimate', note: 'Monthly patient marketing budget Year 5' },
-  freePatients: { source: 'Estimate', note: 'Unpaid new patients in month 1 from clinics and word of mouth' },
-  freeGrowthPct: { source: 'Estimate', note: 'Monthly compound growth in unpaid patient referrals' },
-  maxPatients: { source: 'Estimate', note: 'Platform operating capacity ceiling in service zones' },
-  visitsPerPatient: { source: 'Estimate', note: 'Average dressing change cycle (12 visits per healing cohort)' },
-  visitsPerMonth: { source: 'Estimate', note: 'Clinical cadence: dressing change every 2 to 3 days' },
-  officeHoursPct: { source: 'Estimate', note: 'Visits requested during 9am-5pm office hours' },
-  lateCancelPct: { source: 'Estimate', note: 'Estimated no-show rate with forfeited booking fee' },
-  nurseCost: { source: 'Estimate', note: 'Cost per conversion, one new nurse via job boards and ads' },
-  nurseBudgetEarly: { source: 'Estimate', note: 'Nurse recruitment budget per month, Years 1 and 2' },
-  nurseBudgetLater: { source: 'Estimate', note: 'Nurse recruitment budget per month, Years 3 to 5' },
-  ftSharePct: { source: 'Estimate', note: 'Share of new providers working full-time' },
-  doctorCost: { source: 'Estimate', note: 'Cost per conversion for registered doctor onboarding' },
-  onboardingCost: { source: 'Estimate', note: 'Credential verification, background check and screening' },
-  affiliates: { source: 'Estimate', note: 'Partner recruitment affiliate programme toggle' },
-  partnersStart: { source: 'Estimate', note: 'Recruitment affiliate partners signed at launch' },
-  partnersJoining: { source: 'Estimate', note: 'Net new recruitment affiliate partners per month' },
-  partnersLeavingPct: { source: 'Estimate', note: 'Monthly partner churn rate' },
-  nursesPerPartner: { source: 'Estimate', note: 'Nurses each partner recruits per month' },
-  commissionBase: { source: 'Estimate', note: 'Base for partner commission calculation' },
-  tier1Pct: { source: 'Estimate', note: 'Partner commission across Bronze, Silver and Gold tiers' },
-  tier2Pct: { source: 'Estimate', note: 'Silver tier partner commission rate' },
-  tier2From: { source: 'Estimate', note: 'Monthly booking threshold for Silver tier' },
-  tier3Pct: { source: 'Estimate', note: 'Gold tier partner commission rate' },
-  tier3From: { source: 'Estimate', note: 'Monthly booking threshold for Gold tier' },
-  ftStart: { source: 'Estimate', note: 'Full-time providers recruited at launch' },
-  ftLeavingPct: { source: 'Estimate', note: 'Monthly attrition rate of full-time providers' },
-  ftVisits: { source: 'Estimate', note: 'Monthly visits capacity per full-time provider (~4/day)' },
-  ftIncome: { source: 'Estimate', note: 'Target monthly earnings required to attract full-timers' },
-  ftSalaried: { source: 'Estimate', note: 'Payment model: fee commission vs fixed monthly salary' },
-  travelPay: { source: 'Estimate', note: 'Mileage and toll reimbursement per visit for salaried providers' },
-  ptStart: { source: 'Estimate', note: 'Part-time nurses available after hours at launch' },
-  ptLeavingPct: { source: 'Estimate', note: 'Monthly turnover of freelance nurses' },
-  ptVisits: { source: 'Estimate', note: 'Monthly after-hours visits capacity per nurse' },
-  docStart: { source: 'Estimate', note: 'Part-time registered doctors available at launch' },
-  docJoining: { source: 'Estimate', note: 'Net new doctors joining per month' },
-  docLeavingPct: { source: 'Estimate', note: 'Monthly turnover of freelance doctors' },
-  docVisits: { source: 'Estimate', note: 'Monthly after-hours visits capacity per doctor' },
-  consumables: { source: 'Estimate', note: 'Average dressing material bill per visit' },
-  boughtViaUnicsmedPct: { source: 'Estimate', note: 'Share of nurses purchasing supplies through UNICSMED store' },
-  productMarginPct: { source: 'Estimate', note: 'Wholesale-to-retail margin on dressings' },
-  shippingPct: { source: 'Estimate', note: 'Courier delivery and handling fee' },
-  gatewayPct: { source: 'Estimate', note: 'Market check: payment gateway schedule (wallets 1.5%)' },
-  gatewayFlat: { source: 'Estimate', note: 'Standard payment processing per-transaction charge' },
-  messaging: { source: 'Estimate', note: 'Transactional WhatsApp and SMS provider rates' },
-  insurance: { source: 'Estimate', note: 'Malpractice indemnity and incident reserve estimate' },
-  refundPct: { source: 'Estimate', note: 'Dispute reserve allowance' },
-  teamY1: { source: 'Estimate', note: 'Bootstrap core founder pay in Year 1' },
-  teamY2: { source: 'Estimate', note: 'Bootstrap core team pay in Year 2' },
-  teamY3: { source: 'Estimate', note: 'Standard core team pay in Year 3' },
-  teamY4: { source: 'Estimate', note: 'Scaled core team pay in Year 4' },
-  teamY5: { source: 'Estimate', note: 'Mature core team pay in Year 5' },
-  visitsPerHire: { source: 'Estimate', note: 'Operational visits required to justify 1 additional employee' },
-  hirePay: { source: 'Estimate', note: 'Base monthly salary for operational support hires' },
-  firstHireMonth: { source: 'Estimate', note: 'Earliest month to hire non-founder staff (Month 25)' },
-  employerPct: { source: 'Estimate', note: 'Statutory employer contributions: EPF 13%, SOCSO 1.75%, EIS 0.2%' },
-  officeRent: { source: 'Estimate', note: 'Monthly office rent and utilities starting in Year 3' },
-  officeSetup: { source: 'Estimate', note: 'One-off office rental deposit, renovation, and furniture' },
-  officeStartMonth: { source: 'Estimate', note: 'Month physical office opens (Month 25 / Year 3)' },
-  otherRunning: { source: 'Estimate', note: 'Accounting, telecom, secretarial, and operational running costs' },
-  useCloudflare: { source: 'Estimate', note: 'Render container hosting vs Cloudflare Workers published rates' },
-  usdRate: { source: 'Estimate', note: 'MYR per USD foreign exchange rate' },
-  mbPerVisit: { source: 'Estimate', note: 'Average photo storage generated per clinical visit' },
-  otherSoftwareUsd: { source: 'Estimate', note: 'Email, DNS, monitoring, logging and backup tools' },
-  penTest: { source: 'Estimate', note: 'Annual third-party penetration testing budget' },
-  build: { source: 'Estimate', note: 'Software platform build and integration investment' },
-  legal: { source: 'Estimate', note: 'Act 586, MDA, and freelance contract counsel retainer' },
-  preLaunchMonths: { source: 'Estimate', note: 'Setup and regulatory preparation lead time' },
-  funding: { source: 'Estimate', note: 'Capital allocation decision from UNICSMED board' },
-  requiredReturnPct: { source: 'Estimate', note: 'Corporate target rate of return (15% per annum)' },
-};

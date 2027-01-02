@@ -11,7 +11,7 @@ interface ProviderWorkTableProps {
 
 const MILESTONE_MONTHS = [3, 6, 12, 24, 36, 60];
 
-export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, result }) => {
+export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ result }) => {
   const rows = MILESTONE_MONTHS.map((mNum) => {
     const row = result.months.find((m) => m.m === mNum);
     return row || null;
@@ -57,7 +57,7 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
                   <th scope="col" className="py-3 px-4 whitespace-nowrap">Month</th>
-                  <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">Full-time Staff</th>
+                  <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">Full-time Nurses</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">FT Booked %</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">FT Monthly Earnings</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">Part-time Nurses</th>
@@ -92,9 +92,7 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
                       </td>
                       <td className="py-3.5 px-4 text-right font-medium text-slate-900 dark:text-slate-100">
                         {formatRM(row.ftEarnings)}
-                        {inputs.ftSalaried && (
-                          <span className="text-[13px] text-slate-400 font-sans ml-1">(salary)</span>
-                        )}
+
                       </td>
                       <td className="py-3.5 px-4 text-right text-slate-700 dark:text-slate-300">
                         {row.pt.toFixed(1)}

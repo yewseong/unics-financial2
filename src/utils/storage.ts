@@ -12,6 +12,7 @@ const STORAGE_KEY_OLD_SCENARIOS_V1 = 'unicsmed_sim_saved_scenarios_v1';
 
 const STORAGE_KEY_THEME = 'unicsmed_theme_v1';
 const STORAGE_KEY_METADATA = 'unicsmed_sim_metadata_v3';
+const STORAGE_KEY_METADATA_CLEANED = 'unicsmed_sim_metadata_cleaned';
 const STORAGE_KEY_ACTUALS = 'unicsmed_sim_actuals_v3';
 
 const REMOVED_KEYS = [
@@ -28,10 +29,14 @@ const REMOVED_KEYS = [
   'growthPct',
   'ftJoining',
   'ptJoining',
+  ...['chargeOnConsumables', 'commissionBase', 'tier1Pct', 'tier2Pct', 'tier3Pct', 'ftVisits', 'ptVisits', 'docVisits', 'ftSalaried', 'travelPay'],
 ];
 
+// These names stay, but their meaning changed when the admin charge became a share of the booking fee
+const CHANGED_KEYS = ['adminChargePct', 'doctorChargePct', 'tier2From', 'tier3From', 'freePatients', 'freeGrowthPct'];
+
 export const MIGRATION_NOTICE_MESSAGE =
-  'Updated to the new model. Please check the marketing, recruitment, team and office figures.';
+  'Updated to the new pricing rules. Please check the booking fee, admin charge, partner and provider figures.';
 
 // Map of min/max limits for all inputs
 export const INPUT_LIMITS: Partial<Record<keyof Inputs, { min: number; max: number }>> = {};
@@ -66,6 +71,12 @@ export function sanitizeInputs(raw: any): { inputs: Inputs; wasMigrated: boolean
       wasMigrated = true;
       break;
     }
+  }
+
+  // Inputs saved under the old rules: start the changed ones from base
+  if (!('subscription' in raw)) {
+    raw = { ...raw };
+    for (const key of CHANGED_KEYS) delete raw[key];
   }
 
   const clean: any = { ...BASE_INPUTS };
@@ -109,6 +120,12 @@ function getStorage(): Storage | null {
     return window.localStorage;
   }
   return null;
+}
+
+// True when this browser has inputs from an earlier visit
+export function hasStoredInputs(): boolean {
+  const storage = getStorage();
+  return !!storage && [STORAGE_KEY_INPUTS, STORAGE_KEY_OLD_INPUTS_V2, STORAGE_KEY_OLD_INPUTS_V1].some((k) => storage.getItem(k) !== null);
 }
 
 export function loadStoredInputs(): { inputs: Inputs; wasMigrated: boolean } {
@@ -268,13 +285,17 @@ export function loadStoredAssumptionsMetadata(): AssumptionsMetadataMap {
     const storage = getStorage();
     if (!storage) return DEFAULT_ASSUMPTIONS_METADATA;
 
+    // Older versions marked some sources as quotes by mistake. Correct them once, never again, so a real quote is kept
+    const alreadyCleaned = storage.getItem(STORAGE_KEY_METADATA_CLEANED) !== null;
+    storage.setItem(STORAGE_KEY_METADATA_CLEANED, '1');
+
     const raw = storage.getItem(STORAGE_KEY_METADATA);
     if (!raw) return DEFAULT_ASSUMPTIONS_METADATA;
     const parsed = JSON.parse(raw);
     let modified = false;
 
     for (const key of RESETTABLE_METADATA_KEYS) {
-      if (parsed[key]) {
+      if (!alreadyCleaned && parsed[key]) {
         // If it was defaulted to 'Quote received' or 'Pilot result' without user customization of note
         if (
           (parsed[key].source === 'Quote received' || parsed[key].source === 'Pilot result') &&

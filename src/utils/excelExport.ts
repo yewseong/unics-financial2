@@ -115,7 +115,7 @@ export async function exportSimulatorToExcel(
   wsSummary.addRow(['4. Committed funding covers deepest point', allTests[3].passed ? 'PASS' : 'FAIL', `RM${Math.round(result.fundingNeeded).toLocaleString()} vs RM${inputs.funding.toLocaleString()}`, 'Funding ≥ Deepest deficit']);
   wsSummary.addRow(['5. Beats required annual return', allTests[4].passed ? 'PASS' : 'FAIL', `RM${Math.round(result.npv).toLocaleString()}`, 'Return on capital ≥ RM0']);
   wsSummary.addRow(['6. Providers earn enough to stay', allTests[5].passed ? 'PASS' : 'FAIL', `Nurse RM${result.kinds.nurse.providerKeeps.toFixed(2)} (min RM${inputs.minNursePay})`, 'Provider keeps ≥ minimum pay']);
-  wsSummary.addRow(['7. Full-timers earn living by M12', allTests[6].passed ? 'PASS' : 'FAIL', inputs.ftSalaried ? 'Salaried' : `RM${Math.round(m12Earnings)}/mo vs RM${inputs.ftIncome}`, 'M12 earnings ≥ target or salaried']);
+  wsSummary.addRow(['7. Full-timers earn living by M12', allTests[6].passed ? 'PASS' : 'FAIL', `RM${Math.round(m12Earnings)}/mo vs RM${inputs.ftIncome}`, 'M12 earnings ≥ target']);
   wsSummary.addRow(['8. Enough providers for patients', allTests[7].passed ? 'PASS' : 'FAIL', `${result.lostPct.toFixed(1)}% lost`, 'Lost visits ≤ 5.0%']);
 
   // -------------------------------------------------------------
@@ -233,19 +233,19 @@ export async function exportSimulatorToExcel(
     'New Nurses',
     'Partner Nurses',
     'Active Partners',
-    'Partner Visits',
+    'Paying Subscribers',
     'Partner Commission',
     'FT Booked (%)',
     'PT Booked (%)',
     'Doctor Booked (%)',
     'Visits Lost',
     'Hires',
-    'Patient Billings',
-    'UNICSMED Income',
+    'Booking Fees Paid Online',
+    'UNICSMED Income incl. Subscriptions',
     'Visit Costs',
     'Patient Marketing',
     'Nurse Recruitment',
-    'FT Salaries',
+    'Paid Out to Nurses & Doctors',
     'Core Team & Hires',
     'Office Rent & Utilities',
     'Hosting',
@@ -275,7 +275,7 @@ export async function exportSimulatorToExcel(
       parseFloat(m.newNurses.toFixed(1)),
       parseFloat(m.partnerNurses.toFixed(1)),
       parseFloat(m.partners.toFixed(1)),
-      Math.round(m.partnerVisits),
+      Math.round(m.subscribers),
       Math.round(m.affiliate),
       Math.round(m.ftBooked * 100),
       Math.round(m.ptBooked * 100),
@@ -287,7 +287,7 @@ export async function exportSimulatorToExcel(
       Math.round(m.visitCosts),
       Math.round(m.patientMarketing),
       Math.round(m.nurseMarketing),
-      Math.round(m.ftPayroll),
+      Math.round(m.payFt + m.payPt + m.payDoc),
       Math.round(m.team),
       Math.round(m.office),
       Math.round(m.hosting),
@@ -329,13 +329,15 @@ export async function exportSimulatorToExcel(
     list.reduce((acc, row) => acc + (row[key] as number), 0);
 
   const fiveYearRows = [
-    { label: 'Paid by patients', key: 'billings' as const },
+    { label: 'Booking fees paid online', key: 'billings' as const },
+    { label: 'Paid directly to nurses and doctors', key: 'direct' as const },
     { label: 'UNICSMED income', key: 'income' as const },
+    { label: 'Of which subscriptions', key: 'subscriptions' as const },
     { label: 'Visit costs', key: 'visitCosts' as const },
     { label: 'Patient marketing', key: 'patientMarketing' as const },
     { label: 'Nurse recruitment and onboarding', key: 'nurseMarketing' as const },
     { label: 'Partner commission', key: 'affiliate' as const },
-    ...(inputs.ftSalaried ? [{ label: 'Full-time provider salaries', key: 'ftPayroll' as const }] : []),
+
     { label: 'Core team and extra staff', key: 'team' as const },
     { label: 'Office rent and utilities', key: 'office' as const },
     { label: 'Hosting and software', key: 'hosting' as const },
@@ -470,6 +472,17 @@ export async function exportSimulatorToExcel(
       addedRow.getCell(4).numFmt = RM_FMT;
       addedRow.getCell(8).numFmt = RM_FMT;
     }
+  });
+
+  // -------------------------------------------------------------
+  // Sheet 6: Monthly payouts
+  // -------------------------------------------------------------
+  const wsPayouts = wb.addWorksheet('Monthly payouts');
+  wsPayouts.columns = [10, 18, 18, 14, 14, 16, 26, 26, 22].map((width) => ({ width }));
+  wsPayouts.addRow(['Month', 'Full-time nurses', 'Part-time nurses', 'Doctors', 'Partners', 'Total paid out', 'Each full-time nurse earns', 'Each part-time nurse earns', 'Each doctor earns']);
+  result.months.filter((m) => m.m >= 1).forEach((m) => {
+    const row = wsPayouts.addRow([m.m, m.payFt, m.payPt, m.payDoc, m.affiliate, m.payFt + m.payPt + m.payDoc + m.affiliate, m.ftEarnings, m.ptEarnings, m.docEarnings]);
+    for (let c = 2; c <= 9; c++) row.getCell(c).numFmt = RM_FMT;
   });
 
   // Browser download trigger
