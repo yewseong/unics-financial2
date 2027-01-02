@@ -199,21 +199,21 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
                   <th scope="col" className="py-3 px-4 min-w-[240px]">Financial Metric</th>
                   {periods.map((p) => (
                     <th key={p.name} scope="col" className="py-3 px-4 text-right whitespace-nowrap">
                       <div>{p.name}</div>
-                      <div className="text-[10px] text-slate-400 font-normal">{p.subTitle}</div>
+                      <div className="text-[13px] text-slate-400 font-normal">{p.subTitle}</div>
                     </th>
                   ))}
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] border-l border-[#3F72AF]/30 dark:border-[#3F72AF]/50">
                     <div>{totalSummary.name}</div>
-                    <div className="text-[10px] opacity-80 font-normal">{totalSummary.subTitle}</div>
+                    <div className="text-[13px] opacity-80 font-normal">{totalSummary.subTitle}</div>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-xs sm:text-sm">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-[13px] sm:text-sm">
                 {rows.map((row) => {
                   return (
                     <tr
@@ -222,7 +222,7 @@ export const FiveYearTable: React.FC<FiveYearTableProps> = ({ inputs, result }) 
                     >
                       <td className="py-3.5 px-4 font-sans font-medium text-slate-900 dark:text-slate-100">
                         <div>{row.label}</div>
-                        <div className="text-[10px] text-slate-400 font-normal font-sans">{row.desc}</div>
+                        <div className="text-[13px] text-slate-400 font-normal font-sans">{row.desc}</div>
                       </td>
 
                       {periods.map((p) => {

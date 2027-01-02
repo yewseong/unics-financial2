@@ -100,15 +100,17 @@ export type AssumptionsMetadataMap = Partial<Record<keyof Inputs, AssumptionMeta
 
 export type ActualMonthData = {
   month: number;
-  ft: number;
-  pt: number;
-  doctors: number;
-  marketingSpend: number;
-  paidPatients: number;
-  directNurses: number;
-  recruitmentSpend: number;
-  partnerNurses: number;
-  commissionPaid: number;
-  visits: number;
-  net: number;
+  ft: number | null;
+  pt: number | null;
+  doctors: number | null;
+  marketingSpend: number | null;
+  paidPatients: number | null;
+  directNurses: number | null;
+  nurseAdSpend: number | null; // Spend on finding nurses (Prompt 9 Item 5)
+  onboardingAndDoctorSpend?: number | null; // Onboarding and doctor recruitment
+  recruitmentSpend?: number | null; // Legacy field compatibility
+  partnerNurses: number | null;
+  commissionPaid: number | null;
+  visits: number | null;
+  net: number | null;
 };

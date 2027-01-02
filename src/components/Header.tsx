@@ -18,17 +18,17 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#3F72AF]/30 bg-[#112D4E] dark:bg-[#0B1A2E] text-[#F9F7F7] backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 sm:gap-4 lg:gap-6 px-3 sm:px-6 lg:px-8">
         {/* Zone 1: Wordmark */}
         <a href="#overview" className="flex items-center gap-2 whitespace-nowrap shrink-0 text-[#F9F7F7] hover:opacity-90 transition-opacity">
           <span className="h-7 w-2 bg-[#3F72AF] rounded-xs" aria-hidden="true" />
           <span className="font-heading text-lg font-bold tracking-tight text-[#F9F7F7]">
-            UNICSMED <span className="font-normal text-[#DBE2EF] text-sm ml-1 hidden sm:inline">Viability Simulator</span>
+            UNICSMED <span className="font-normal text-[#DBE2EF] text-[13px] ml-1 hidden sm:inline">Viability Simulator</span>
           </span>
         </a>
 
-        {/* Zone 2: Nav Links */}
-        <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#DBE2EF]/80">
+        {/* Zone 2: Nav Links (Shown only from 1400px to avoid 1280px laptop button cutoff per Prompt 9 Item 9) */}
+        <nav className="hidden min-[1400px]:flex items-center gap-4 text-[13px] font-medium text-[#DBE2EF]/80">
           <a href="#overview" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Overview</a>
           <a href="#tests" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Tests</a>
           <a href="#drivers" className="hover:text-white transition-colors whitespace-nowrap shrink-0">Drivers</a>
@@ -45,21 +45,21 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onDownloadExcel}
             title="Download Excel spreadsheet"
-            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#DBE2EF] hover:text-white hover:bg-[#3F72AF]/20 rounded-md transition-colors whitespace-nowrap shrink-0 border border-[#3F72AF]/40"
+            className="hidden sm:flex items-center gap-1 px-3 py-1.5 text-[13px] font-medium text-[#DBE2EF] hover:text-white hover:bg-[#3F72AF]/20 rounded-md transition-colors whitespace-nowrap shrink-0 border border-[#3F72AF]/40 min-h-[38px] cursor-pointer"
           >
             <span>Excel</span>
           </button>
           <button
             onClick={onOpenReportModal}
-            title="Open director's printable PDF report"
-            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#3F72AF] hover:bg-[#3F72AF]/80 rounded-md transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            title="Open board printable PDF report"
+            className="hidden sm:flex items-center gap-1 px-3 py-1.5 text-[13px] font-semibold text-white bg-[#3F72AF] hover:bg-[#3F72AF]/80 rounded-md transition-colors whitespace-nowrap shrink-0 shadow-xs min-h-[38px] cursor-pointer"
           >
             <span>PDF Report</span>
           </button>
           <button
             onClick={onResetToBase}
             title="Reset to base case assumptions"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#DBE2EF] hover:text-white hover:bg-[#3F72AF]/20 rounded-md transition-colors whitespace-nowrap shrink-0 border border-[#3F72AF]/40"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-[#DBE2EF] hover:text-white hover:bg-[#3F72AF]/20 rounded-md transition-colors whitespace-nowrap shrink-0 border border-[#3F72AF]/40 min-h-[38px] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Reset</span>
@@ -68,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onToggleTheme}
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             aria-label="Toggle color theme"
-            className="flex items-center justify-center w-9 h-9 rounded-md text-[#DBE2EF] hover:text-white hover:bg-[#3F72AF]/20 transition-colors border border-[#3F72AF]/40"
+            className="flex items-center justify-center w-9 h-9 min-h-[38px] rounded-md text-[#DBE2EF] hover:text-white hover:bg-[#3F72AF]/20 transition-colors border border-[#3F72AF]/40 cursor-pointer"
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-[#DBE2EF]" /> : <Moon className="w-4 h-4 text-[#DBE2EF]" />}
           </button>

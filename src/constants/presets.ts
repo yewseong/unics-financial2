@@ -169,7 +169,7 @@ export const PRESET_SCENARIOS: ScenarioPreset[] = [
   {
     id: 'cautious',
     name: 'Cautious',
-    description: 'Higher patient acquisition cost, smaller cohort sizes, reduced partner effectiveness, and higher launch expenses.',
+    description: 'Higher cost to find new patients, smaller cohort sizes, reduced partner effectiveness, and higher launch expenses.',
     inputs: CAUTIOUS_INPUTS,
   },
   {
@@ -547,5 +547,5 @@ export const DEFAULT_ASSUMPTIONS_METADATA: AssumptionsMetadataMap = {
   legal: { source: 'Estimate', note: 'Act 586, MDA, and freelance contract counsel retainer' },
   preLaunchMonths: { source: 'Estimate', note: 'Setup and regulatory preparation lead time' },
   funding: { source: 'Estimate', note: 'Capital allocation decision from UNICSMED board' },
-  requiredReturnPct: { source: 'Estimate', note: 'Corporate hurdle rate of capital (15% per annum)' },
+  requiredReturnPct: { source: 'Estimate', note: 'Corporate target rate of return (15% per annum)' },
 };

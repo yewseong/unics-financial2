@@ -162,7 +162,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
     <section id="overview" className="w-full bg-[#112D4E] dark:bg-[#0B1A2E] text-[#F9F7F7] pt-8 pb-14 px-4 sm:px-6 lg:px-8 border-b border-[#3F72AF]/30">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Starting Assumptions Disclaimer Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#DBE2EF]/90 pb-3 border-b border-[#3F72AF]/30">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[#DBE2EF]/90 pb-3 border-b border-[#3F72AF]/30">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#3F72AF]" aria-hidden="true" />
             <span>All inputs are starting baseline assumptions for UNICSMED to validate and replace as clinical pilot data arrives.</span>
@@ -175,7 +175,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
         {/* Top Controls: Preset Scenarios & Export Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-semibold tracking-wider uppercase text-[#DBE2EF] block mb-1">
+            <span className="text-[13px] font-semibold tracking-wider uppercase text-[#DBE2EF] block mb-1">
               Select Operating Scenario
             </span>
             <div className="flex flex-wrap gap-2">
@@ -201,7 +201,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
             <button
               onClick={onDownloadExcel}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/30 transition-colors min-h-[44px]"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/30 transition-colors min-h-[44px]"
               title="Download full model workbook"
             >
               <FileSpreadsheet className="w-4 h-4 text-[#DBE2EF]" />
@@ -210,7 +210,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
 
             <button
               onClick={onOpenReportModal}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#3F72AF] text-white hover:bg-[#3F72AF]/85 transition-colors shadow-sm min-h-[44px]"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg bg-[#3F72AF] text-white hover:bg-[#3F72AF]/85 transition-colors shadow-sm min-h-[44px]"
               title="Generate board memorandum"
             >
               <FileText className="w-4 h-4 text-white" />
@@ -226,17 +226,17 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
               {verdictStatus === 'viable' && <CheckCircle2 className="w-6 h-6 text-[#DBE2EF] shrink-0" />}
               {verdictStatus === 'viable-fixes' && <AlertTriangle className="w-6 h-6 text-amber-300 shrink-0" />}
               {verdictStatus === 'not-viable' && <XCircle className="w-6 h-6 text-[#FF6F59] shrink-0" />}
-              <span className="text-xs font-bold uppercase tracking-wider text-[#DBE2EF]">
+              <span className="text-[13px] font-bold uppercase tracking-wider text-[#DBE2EF]">
                 Verdict: {verdictTitle}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 bg-[#0B1A2E]/70 border border-[#DBE2EF]/30 px-3.5 py-1.5 rounded-lg text-xs">
+            <div className="flex items-center gap-2 bg-[#0B1A2E]/70 border border-[#DBE2EF]/30 px-3.5 py-1.5 rounded-lg text-[13px]">
               <Tag className="w-3.5 h-3.5 text-[#3F72AF]" />
               <span className="text-[#DBE2EF]">
                 <strong className="text-white font-mono font-bold">{estimateCount} of {totalAssumptions}</strong> assumptions are still Estimates
               </span>
-              <span className="text-[#DBE2EF]/80 text-[11px] hidden sm:inline">
+              <span className="text-[#DBE2EF]/80 text-[13px] hidden sm:inline">
                 ({quoteCount} quotes, {pilotCount} pilot results)
               </span>
             </div>
@@ -254,27 +254,27 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
         {/* Four Core Metric Figures */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-[#0B1A2E]/50 border border-[#DBE2EF]/20 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#DBE2EF] mb-1">
+            <div className="flex items-center justify-between text-[13px] font-medium text-[#DBE2EF] mb-1">
               <span>visits a month to break even in year 3</span>
               <TrendingUp className="w-4 h-4 opacity-75" />
             </div>
             <div className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
               {y3Breakeven !== null ? formatNumber(Math.round(y3Breakeven)) : 'Never'}
             </div>
-            <div className="text-xs text-[#DBE2EF]/70 mt-1">
+            <div className="text-[13px] text-[#DBE2EF]/70 mt-1">
               {y1Breakeven !== null ? `${formatNumber(Math.round(y1Breakeven))} visits/mo in year 1` : 'Year 1 has negative unit/fixed gap'}
             </div>
           </div>
 
           <div className="bg-[#0B1A2E]/50 border border-[#DBE2EF]/20 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#DBE2EF] mb-1">
+            <div className="flex items-center justify-between text-[13px] font-medium text-[#DBE2EF] mb-1">
               <span>Funding needed</span>
               <DollarSign className="w-4 h-4 opacity-75" />
             </div>
             <div className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
               {formatRM(result.fundingNeeded, { compact: true })}
             </div>
-            <div className={`text-xs font-medium mt-1 ${result.fundingNeeded <= inputs.funding ? 'text-[#DBE2EF]' : 'text-[#FF6F59]'}`}>
+            <div className={`text-[13px] font-medium mt-1 ${result.fundingNeeded <= inputs.funding ? 'text-[#DBE2EF]' : 'text-[#FF6F59]'}`}>
               {result.fundingNeeded <= inputs.funding
                 ? `Covered (${formatRM(inputs.funding, { compact: true })} committed)`
                 : `Deficit of ${formatRM(result.fundingNeeded - inputs.funding, { compact: true })}`}
@@ -282,14 +282,14 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
           </div>
 
           <div className="bg-[#0B1A2E]/50 border border-[#DBE2EF]/20 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#DBE2EF] mb-1">
+            <div className="flex items-center justify-between text-[13px] font-medium text-[#DBE2EF] mb-1">
               <span>Kept per visit</span>
               <Award className="w-4 h-4 opacity-75" />
             </div>
             <div className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
               {formatRM(keptPerVisit)}
             </div>
-            <div className="text-xs text-[#DBE2EF]/70 mt-1">
+            <div className="text-[13px] text-[#DBE2EF]/70 mt-1">
               {inputs.ftSalaried
                 ? `Patient pays ${formatRM(result.unit.patientPays)} · incl. ${formatRM(result.payrollPerVisit)} salary/visit`
                 : `Patient pays ${formatRM(result.unit.patientPays)} · Provider ${formatRM(result.unit.providerKeeps)}`}
@@ -297,14 +297,14 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
           </div>
 
           <div className="bg-[#0B1A2E]/50 border border-[#DBE2EF]/20 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#DBE2EF] mb-1">
+            <div className="flex items-center justify-between text-[13px] font-medium text-[#DBE2EF] mb-1">
               <span>Cash after five years</span>
               <Users className="w-4 h-4 opacity-75" />
             </div>
             <div className={`font-heading text-2xl sm:text-3xl font-bold tracking-tight tabular-nums ${result.fiveYearCash >= 0 ? 'text-[#DBE2EF]' : 'text-[#FF6F59]'}`}>
               {formatRM(result.fiveYearCash, { compact: true })}
             </div>
-            <div className="text-xs text-[#DBE2EF]/70 mt-1">
+            <div className="text-[13px] text-[#DBE2EF]/70 mt-1">
               {result.paybackMonth !== null ? `Capital returned Month ${result.paybackMonth}` : 'No capital payback in 5 yrs'}
             </div>
           </div>
@@ -315,9 +315,9 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg font-bold text-white">Cumulative Cash Flow (Pre-Launch to Month 60)</h2>
-              <p className="text-xs text-[#DBE2EF]/70">Hover or touch the graph to inspect monthly figures, provider capacity and cash trajectory.</p>
+              <p className="text-[13px] text-[#DBE2EF]/70">Hover or touch the graph to inspect monthly figures, provider capacity and cash trajectory.</p>
             </div>
-            <div className="flex items-center gap-4 text-xs">
+            <div className="flex items-center gap-4 text-[13px]">
               <span className="flex items-center gap-1.5 text-[#DBE2EF]">
                 <span className="w-3 h-3 rounded-xs bg-[#DBE2EF]" aria-hidden="true" />
                 <span>Profitable Surplus</span>
@@ -510,7 +510,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
             {/* Interactive Tooltip Card */}
             {hoveredMonth && mousePos && (
               <div
-                className="absolute z-30 pointer-events-none bg-[#0B1A2E]/95 text-white border border-[#3F72AF]/40 rounded-lg p-3.5 shadow-xl backdrop-blur-sm text-xs min-w-[240px]"
+                className="absolute z-30 pointer-events-none bg-[#0B1A2E]/95 text-white border border-[#3F72AF]/40 rounded-lg p-3.5 shadow-xl backdrop-blur-sm text-[13px] min-w-[240px]"
                 style={{
                   left: `${Math.min(78, Math.max(12, (mousePos.x / width) * 100))}%`,
                   top: mousePos.y > height / 2 ? '12%' : '52%',
@@ -519,7 +519,7 @@ export const HeroSummary: React.FC<HeroSummaryProps> = ({
               >
                 <div className="font-heading font-bold text-sm text-[#DBE2EF] border-b border-slate-700/80 pb-1.5 mb-1.5 flex justify-between items-center">
                   <span>{hoveredMonth.m <= 0 ? `Pre-Launch Month ${hoveredMonth.m}` : `Month ${hoveredMonth.m}`}</span>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${hoveredMonth.net >= 0 ? 'bg-[#112D4E] text-[#DBE2EF]' : 'bg-rose-950 text-[#FF6F59]'}`}>
+                  <span className={`px-1.5 py-0.5 rounded text-[13px] font-semibold ${hoveredMonth.net >= 0 ? 'bg-[#112D4E] text-[#DBE2EF]' : 'bg-rose-950 text-[#FF6F59]'}`}>
                     {hoveredMonth.net >= 0 ? 'Profit' : 'Deficit'}
                   </span>
                 </div>

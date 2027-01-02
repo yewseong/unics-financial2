@@ -108,7 +108,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
                   <th scope="col" className="py-3 px-4 min-w-[180px]">Key Performance Indicator</th>
                   {scenarioColumns.map((sc) => (
                     <th
@@ -121,7 +121,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                       <div className="flex items-center justify-end gap-1.5 font-bold">
                         <span>{sc.name}</span>
                         {sc.isCurrent && (
-                          <span className="text-[10px] bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white px-1.5 py-0.5 rounded font-sans font-medium">
+                          <span className="text-[13px] bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white px-1.5 py-0.5 rounded font-sans font-medium">
                             Live
                           </span>
                         )}
@@ -139,20 +139,20 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                         {sc.isCustom && (
                           confirmDeleteId === sc.id ? (
                             <div className="flex items-center gap-1 bg-rose-50 dark:bg-rose-950/80 p-1 rounded border border-rose-300 dark:border-rose-800">
-                              <span className="text-[11px] text-rose-700 dark:text-rose-300">Delete?</span>
+                              <span className="text-[13px] text-rose-700 dark:text-rose-300">Delete?</span>
                               <button
                                 onClick={() => {
                                   onDeleteScenario(sc.id);
                                   setConfirmDeleteId(null);
                                 }}
-                                className="text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-2 py-0.5 rounded min-h-[28px]"
+                                className="text-[13px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-2 py-0.5 rounded min-h-[28px]"
                                 aria-label={`Confirm delete scenario ${sc.name}`}
                               >
                                 Yes
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="text-[11px] text-slate-600 dark:text-slate-400 px-1 min-h-[28px]"
+                                className="text-[13px] text-slate-600 dark:text-slate-400 px-1 min-h-[28px]"
                               >
                                 Cancel
                               </button>
@@ -173,7 +173,7 @@ export const ScenarioCompare: React.FC<ScenarioCompareProps> = ({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-xs sm:text-sm">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-[13px] sm:text-sm">
                 {/* Row: Overall Viability Status */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                   <td className="py-3 px-4 font-sans font-medium text-slate-900 dark:text-slate-100">

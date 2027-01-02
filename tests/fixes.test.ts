@@ -3,7 +3,15 @@ import { BASE_INPUTS, DEFAULT_ASSUMPTIONS_METADATA } from '../src/constants/pres
 import { simulate } from '../src/engine.ts';
 import { formatRM } from '../src/utils/format.ts';
 import { calculateProfitDrivers } from '../src/utils/drivers.ts';
-import { sanitizeInputs, INPUT_LIMITS, loadStoredActuals } from '../src/utils/storage.ts';
+import { sanitizeInputs, INPUT_LIMITS, loadStoredActuals, filterValidAssumptionsMetadata } from '../src/utils/storage.ts';
+import { computeShareSplit } from '../src/utils/shares.ts';
+import {
+  createEmptyActualMonth,
+  parseNumberInput,
+  calculateNurseCost,
+  calculatePatientCost,
+  checkMonthlyWarnings,
+} from '../src/utils/actuals.ts';
 
 describe('Prompt 8 Code Review Fixes Verification', () => {
   // Item 2 & 18: Assumption defaults & estimates count
@@ -148,3 +156,136 @@ describe('Prompt 8 Code Review Fixes Verification', () => {
     }
   });
 });
+
+describe('Prompt 9 Final Fixes Verification', () => {
+  // Helper: computeShareSplit
+  it('computeShareSplit splits basic and advanced shares cleanly and clamps between 0 and 100', () => {
+    expect(computeShareSplit(70)).toEqual({ basicSharePct: 70, advancedSharePct: 30 });
+    expect(computeShareSplit(100)).toEqual({ basicSharePct: 100, advancedSharePct: 0 });
+    expect(computeShareSplit(0)).toEqual({ basicSharePct: 0, advancedSharePct: 100 });
+    expect(computeShareSplit(-10)).toEqual({ basicSharePct: 0, advancedSharePct: 100 });
+    expect(computeShareSplit(150)).toEqual({ basicSharePct: 100, advancedSharePct: 0 });
+    expect(computeShareSplit(65.4)).toEqual({ basicSharePct: 65, advancedSharePct: 35 });
+  });
+
+  // Helper: parseNumberInput
+  it('parseNumberInput parses strings, supports negative values, decimals, and empty inputs', () => {
+    expect(parseNumberInput('500')).toBe(500);
+    expect(parseNumberInput('-5000', true)).toBe(-5000);
+    expect(parseNumberInput('-5000', false)).toBe(0);
+    expect(parseNumberInput('')).toBeNull();
+    expect(parseNumberInput('   ')).toBeNull();
+    expect(parseNumberInput('not-a-number')).toBeNull();
+    expect(parseNumberInput('2.5', false, true)).toBe(2.5);
+  });
+
+  // Item 4: Empty actual month starts with nulls
+  it('Item 4: createEmptyActualMonth starts every metric as null', () => {
+    const emptyMonth = createEmptyActualMonth(1);
+    expect(emptyMonth.month).toBe(1);
+    expect(emptyMonth.ft).toBeNull();
+    expect(emptyMonth.pt).toBeNull();
+    expect(emptyMonth.doctors).toBeNull();
+    expect(emptyMonth.marketingSpend).toBeNull();
+    expect(emptyMonth.paidPatients).toBeNull();
+    expect(emptyMonth.directNurses).toBeNull();
+    expect(emptyMonth.nurseAdSpend).toBeNull();
+    expect(emptyMonth.onboardingAndDoctorSpend).toBeNull();
+    expect(emptyMonth.partnerNurses).toBeNull();
+    expect(emptyMonth.commissionPaid).toBeNull();
+    expect(emptyMonth.visits).toBeNull();
+    expect(emptyMonth.net).toBeNull();
+
+    // Empty boxes do not trigger warnings
+    const sim = simulate(BASE_INPUTS);
+    const warnings = checkMonthlyWarnings(emptyMonth, sim.months[0], BASE_INPUTS);
+    expect(warnings).toEqual([]);
+  });
+
+  // Item 5: Actual cost per nurse divides ONLY "Spend on finding nurses"
+  it('Item 5: calculateNurseCost divides only spend on finding nurses by direct nurses, yielding RM200 on plan', () => {
+    // When spend on finding nurses is RM200 and 1 nurse is recruited directly
+    const cost = calculateNurseCost(200, 1);
+    expect(cost).toBe(200);
+
+    // If ad spend is RM400 and 2 nurses recruited
+    expect(calculateNurseCost(400, 2)).toBe(200);
+
+    // If 0 nurses recruited, returns null (avoids divide-by-zero infinity)
+    expect(calculateNurseCost(200, 0)).toBeNull();
+
+    // If ad spend is null or direct nurses is null, returns null
+    expect(calculateNurseCost(null, 1)).toBeNull();
+    expect(calculateNurseCost(200, null)).toBeNull();
+    expect(calculateNurseCost(undefined, 1)).toBeNull();
+  });
+
+  // Item 6: Behind-plan warnings use 20% of plan's absolute value for net results
+  it('Item 6: checkMonthlyWarnings uses 0.20 * Math.abs(plan.net) tolerance for monthly net', () => {
+    const sim = simulate(BASE_INPUTS);
+    const planM1 = sim.months[0]; // month 1 plan net is negative (around -105,435)
+    expect(planM1.net).toBeLessThan(0);
+
+    const tolerance = 0.20 * Math.abs(planM1.net);
+
+    // Case A: Net result is within 20% worse than plan -> NO warning
+    const monthWithinTolerance = {
+      ...createEmptyActualMonth(1),
+      net: planM1.net - tolerance * 0.5,
+    };
+    const warningsA = checkMonthlyWarnings(monthWithinTolerance, planM1, BASE_INPUTS);
+    expect(warningsA.some((w) => w.metricKey === 'net')).toBe(false);
+
+    // Case B: Net result is >20% worse than plan -> WARNING triggered
+    const monthWorseThan20Pct = {
+      ...createEmptyActualMonth(1),
+      net: planM1.net - tolerance * 1.05,
+    };
+    const warningsB = checkMonthlyWarnings(monthWorseThan20Pct, planM1, BASE_INPUTS);
+    expect(warningsB.some((w) => w.metricKey === 'net')).toBe(true);
+    const netWarning = warningsB.find((w) => w.metricKey === 'net');
+    expect(netWarning?.label).toBe('Monthly Net Result');
+    expect(netWarning?.thresholdDescription).toContain('>20% worse than plan');
+  });
+
+  it('Item 6: checkMonthlyWarnings flags individual metrics independently when >20% worse', () => {
+    const sim = simulate(BASE_INPUTS);
+    const plan = sim.months[5]; // month 6
+
+    // Paid patients >20% below plan triggers warning
+    const monthLowPatients = {
+      ...createEmptyActualMonth(6),
+      paidPatients: Math.floor(plan.paidPatients * 0.7),
+    };
+    const warnings = checkMonthlyWarnings(monthLowPatients, plan, BASE_INPUTS);
+    expect(warnings.some((w) => w.metricKey === 'paidPatients')).toBe(true);
+    // Other metrics are not flagged
+    expect(warnings.some((w) => w.metricKey === 'visits')).toBe(false);
+    expect(warnings.some((w) => w.metricKey === 'net')).toBe(false);
+  });
+
+  // Item 7: Assumptions count strictly 90 after filtering
+  it('Item 7: filterValidAssumptionsMetadata prunes obsolete keys to ensure count is strictly 90', () => {
+    // Simulate legacy storage with 94 keys (90 valid + 4 obsolete)
+    const legacyMetadata: Record<string, any> = {
+      ...DEFAULT_ASSUMPTIONS_METADATA,
+      feeScale: { source: 'Estimate', note: 'old key' },
+      cloud: { source: 'Estimate', note: 'old key' },
+      marketingPerPatient: { source: 'Estimate', note: 'old key' },
+      startNurses: { source: 'Estimate', note: 'old key' },
+    };
+
+    expect(Object.keys(legacyMetadata).length).toBe(94);
+
+    const { metadata: filtered, wasPruned } = filterValidAssumptionsMetadata(legacyMetadata);
+    const keys = Object.keys(filtered);
+
+    expect(wasPruned).toBe(true);
+    expect(keys.length).toBe(90);
+    expect(keys).not.toContain('feeScale');
+    expect(keys).not.toContain('cloud');
+    expect(keys).not.toContain('marketingPerPatient');
+    expect(keys).not.toContain('startNurses');
+  });
+});
+

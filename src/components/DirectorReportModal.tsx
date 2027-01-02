@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Inputs } from '../engine.ts';
 import { SimulationResult, AssumptionsMetadataMap, RiskResult } from '../types.ts';
 import { formatRM, formatNumber, calculateChartTicks } from '../utils/format.ts';
@@ -35,9 +36,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
   let quoteCount = 0;
   let pilotCount = 0;
   Object.values(metadata).forEach((m) => {
-    if (m.source === 'Estimate') estimateCount++;
-    else if (m.source === 'Quote received') quoteCount++;
-    else if (m.source === 'Pilot result') pilotCount++;
+    if (m?.source === 'Estimate') estimateCount++;
+    else if (m?.source === 'Quote received') quoteCount++;
+    else if (m?.source === 'Pilot result') pilotCount++;
   });
   const totalAssumptions = Object.keys(metadata).length;
 
@@ -65,13 +66,12 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
   const padTop = 18;
   const padBottom = 34;
   const width = 680;
-  const height = 190;
+  const height = 180;
   const plotWidth = width - padLeft - padRight;
   const plotHeight = height - padTop - padBottom;
   const yRange = maxCash - minCash || 1;
   const getY = (val: number) => padTop + plotHeight * (1 - (val - minCash) / yRange);
   const getX = (idx: number) => padLeft + (idx / Math.max(1, months.length - 1)) * plotWidth;
-  const zeroY = getY(0);
 
   const chartTicks = calculateChartTicks(minCash, maxCash, 5);
 
@@ -91,6 +91,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
 
   const milestoneMonths = [3, 6, 12, 24, 36, 60];
 
+  // Key Assumptions list with updated labels and multi-tier / multi-year values (Prompt 9 Item 3)
   const keyAssumptionsList = [
     { key: 'basicFee' as keyof Inputs, name: 'Basic visit fee', val: formatRM(inputs.basicFee) },
     { key: 'advancedFee' as keyof Inputs, name: 'Advanced visit fee', val: formatRM(inputs.advancedFee) },
@@ -98,12 +99,20 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
     { key: 'adminChargePct' as keyof Inputs, name: 'UNICSMED admin charge', val: `${inputs.adminChargePct}%` },
     { key: 'bookingFee' as keyof Inputs, name: 'Platform booking fee', val: formatRM(inputs.bookingFee) },
     { key: 'visitsPerPatient' as keyof Inputs, name: 'Average visits per patient', val: `${inputs.visitsPerPatient} visits` },
-    { key: 'patientCost' as keyof Inputs, name: 'Cost per new patient (CAC)', val: formatRM(inputs.patientCost) },
-    { key: 'patientBudgetY1' as keyof Inputs, name: 'Year 1 patient marketing', val: formatRM(inputs.patientBudgetY1) },
-    { key: 'nurseCost' as keyof Inputs, name: 'Nurse recruitment & kit', val: formatRM(inputs.nurseCost) },
-    { key: 'tier1Pct' as keyof Inputs, name: 'Partner commission tier 1', val: `${inputs.tier1Pct}%` },
+    { key: 'patientCost' as keyof Inputs, name: 'Cost per new patient', val: formatRM(inputs.patientCost) },
+    {
+      key: 'patientBudgetY1' as keyof Inputs,
+      name: 'Patient marketing budget (Years 1 to 5)',
+      val: `Y1: ${formatRM(inputs.patientBudgetY1)} · Y2: ${formatRM(inputs.patientBudgetY2)} · Y3: ${formatRM(inputs.patientBudgetY3)} · Y4: ${formatRM(inputs.patientBudgetY4)} · Y5: ${formatRM(inputs.patientBudgetY5)}`,
+    },
+    { key: 'nurseCost' as keyof Inputs, name: 'Cost per new nurse', val: formatRM(inputs.nurseCost) },
+    {
+      key: 'tier1Pct' as keyof Inputs,
+      name: 'Partner commission tiers (1 to 3)',
+      val: `Tier 1: ${inputs.tier1Pct}% · Tier 2: ${inputs.tier2Pct}% (from ${inputs.tier2From} visits) · Tier 3: ${inputs.tier3Pct}% (from ${inputs.tier3From} visits)`,
+    },
     { key: 'teamY1' as keyof Inputs, name: 'Core team pay (Year 1)', val: formatRM(inputs.teamY1) },
-    { key: 'build' as keyof Inputs, name: 'Platform build & mobile apps', val: formatRM(inputs.build) },
+    { key: 'build' as keyof Inputs, name: 'Build and integration', val: formatRM(inputs.build) },
     { key: 'funding' as keyof Inputs, name: 'Committed funding budget', val: formatRM(inputs.funding) },
   ];
 
@@ -116,7 +125,8 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
     { label: 'Month 60', idx: months.findIndex((m) => m.m === 60), anchor: 'end' as const },
   ].filter((item) => item.idx >= 0);
 
-  return (
+  // Render via createPortal directly into document.body to ensure it is outside #root (Prompt 9 Item 1)
+  return createPortal(
     <div
       id="directors-report-modal"
       role="dialog"
@@ -127,13 +137,13 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
         @media print {
           @page {
             size: A4 portrait;
-            margin: 12mm 10mm;
+            margin: 10mm 10mm;
           }
           body, html {
             background: #ffffff !important;
             color: #000000 !important;
           }
-          #root > *:not(#directors-report-modal) {
+          body > *:not(#directors-report-modal) {
             display: none !important;
           }
           #directors-report-modal {
@@ -162,6 +172,10 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
             page-break-after: always;
             break-after: page;
           }
+          .page-break:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
+          }
           .avoid-break {
             page-break-inside: avoid;
             break-inside: avoid;
@@ -179,7 +193,7 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 Board Strategic Report Preview
               </h3>
               <p className="text-xs text-slate-400">
-                Formatted for clean A4 printing with full 8-test viability scorecard, key assumptions, and 5-year result.
+                Formatted for clean 3-page A4 printing with full 8-test scorecard, legal considerations, key assumptions, and 5-year result.
               </p>
             </div>
           </div>
@@ -187,14 +201,14 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 transition-colors shadow-sm min-h-[38px] cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 transition-colors shadow-sm min-h-[44px] cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Print / Save as PDF</span>
             </button>
             <button
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+              className="p-2 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
               aria-label="Close report modal"
             >
               <X className="w-5 h-5" />
@@ -204,10 +218,12 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
 
         {/* Printable Document Body */}
         <div className="overflow-y-auto p-4 sm:p-8 bg-white text-slate-900 print:p-0 print:m-0 print:overflow-visible">
-          <div id="directors-report-print-root" className="space-y-8 max-w-[760px] mx-auto print:max-w-none text-slate-900">
-            {/* PAGE 1: Executive Summary & Cumulative Cash Trajectory */}
-            <div className="page-break space-y-6 pb-6 border-b border-slate-300 print:border-b-0 print:pb-0">
-              <div className="flex justify-between items-start border-b-2 border-[#112D4E] pb-4">
+          <div id="directors-report-print-root" className="space-y-6 max-w-[760px] mx-auto print:max-w-none text-slate-900">
+            {/* =========================================================================
+                PAGE 1: Executive Summary, Odds, Core Figures & Cumulative Cash Trajectory
+               ========================================================================= */}
+            <div className="page-break space-y-5 pb-6 border-b border-slate-300 print:border-b-0 print:pb-0">
+              <div className="flex justify-between items-start border-b-2 border-[#112D4E] pb-3">
                 <div>
                   <div className="text-xs font-bold tracking-widest uppercase text-[#112D4E]">
                     UNICSMED Viability Simulator · Board Memorandum
@@ -227,9 +243,9 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 </div>
               </div>
 
-              {/* Verdict Banner */}
+              {/* Verdict Banner with Payback Odds side-by-side (Prompt 9 Item 3) */}
               <div
-                className="p-4 rounded-xl border flex items-center justify-between gap-4"
+                className="p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 style={{
                   backgroundColor: verdict === 'Viable' ? '#DBE2EF' : verdict === 'Viable with fixes' ? '#FFFBEB' : '#FEF2F2',
                   borderColor: verdict === 'Viable' ? '#3F72AF' : verdict === 'Viable with fixes' ? '#FDE68A' : '#FECACA',
@@ -237,24 +253,29 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
               >
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Commercial Verdict
+                    Commercial Verdict & 5-Year Capital Payback Odds
                   </div>
-                  <div
-                    className="font-heading text-xl font-extrabold mt-0.5"
-                    style={{ color: verdictColor }}
-                  >
-                    {verdict}
+                  <div className="flex flex-wrap items-baseline gap-3 mt-1">
+                    <span
+                      className="font-heading text-2xl font-black"
+                      style={{ color: verdictColor }}
+                    >
+                      {verdict}
+                    </span>
+                    <span className="text-xs font-bold text-[#112D4E] bg-white/90 px-2.5 py-1 rounded-md border border-[#3F72AF]/40 shadow-xs">
+                      {riskData ? riskData.positiveChanceText : 'Calculating payback odds...'}
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-700 mt-1">
+                  <p className="text-xs text-slate-700 mt-1.5 leading-snug">
                     {result.npv < 0
                       ? `Project falls short of the ${inputs.requiredReturnPct}% annual required return benchmark.`
                       : allPassed
-                      ? 'The business clears all eight commercial and clinical viability tests and achieves positive 5-year return on capital.'
+                      ? 'The business clears all eight commercial viability tests and achieves positive 5-year return on capital.'
                       : 'Positive 5-year return achieved, but specific operational checkpoints require adjustment before launch.'}
                   </p>
                 </div>
 
-                <div className="text-right shrink-0 bg-white/80 p-2.5 rounded-lg border border-slate-200 text-xs">
+                <div className="text-right shrink-0 bg-white/90 p-2.5 rounded-lg border border-slate-200 text-xs self-start sm:self-auto">
                   <div className="font-bold text-slate-800">{estimateCount} of {totalAssumptions} Assumptions</div>
                   <div className="text-[11px] text-slate-500">are currently Estimates</div>
                   <div className="text-[10px] text-[#112D4E] font-medium mt-0.5">
@@ -307,14 +328,14 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
               </div>
 
               {/* Cumulative Cash Flow Chart with dynamic ticks and exact SVG positions */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-bold text-slate-800">Cumulative Cash Trajectory (Pre-Launch to Month 60)</span>
                   <span className="text-slate-500 font-mono">Deepest Dip: {formatRM(result.fundingNeeded, { compact: true })} at M{result.lowestMonth}</span>
                 </div>
 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40">
+                  <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-36">
                     {/* Dynamic gridlines from calculateChartTicks */}
                     {chartTicks.map((tick) => {
                       const y = getY(tick);
@@ -402,134 +423,137 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
               </div>
             </div>
 
-            {/* PAGE 2: Eight Tests & Provider Workload Capacity */}
-            <div className="page-break space-y-6 pb-6 border-b border-slate-300 print:border-b-0 print:pb-0 pt-4">
-              <div className="border-b border-slate-200 pb-2">
+            {/* =========================================================================
+                PAGE 2: Eight Commercial Tests, Provider Workload & Critical Legal Questions
+               ========================================================================= */}
+            <div className="page-break space-y-4 pb-6 border-b border-slate-300 print:border-b-0 print:pb-0 pt-2">
+              <div className="border-b border-slate-200 pb-2 flex justify-between items-center">
                 <h2 className="font-heading text-lg font-bold text-slate-900">
-                  Eight Viability Tests & Provider Workload Capacity
+                  Eight Commercial Tests, Capacity & Legal Considerations
                 </h2>
+                <span className="text-xs text-slate-500">Page 2 of 3</span>
               </div>
 
-              {/* 8 Viability Tests Table */}
+              {/* 8 Commercial Viability Tests Table (No "and clinical" per Prompt 9 Item 3) */}
               <table className="w-full text-left text-xs border border-slate-200">
                 <thead className="bg-slate-100 font-semibold text-slate-700 border-b border-slate-200">
                   <tr>
-                    <th className="p-2">Viability Test</th>
-                    <th className="p-2 text-center w-16">Status</th>
-                    <th className="p-2 text-right">Actual Outcome</th>
-                    <th className="p-2 text-right">Benchmark Rule</th>
+                    <th className="p-1.5">Commercial Viability Test</th>
+                    <th className="p-1.5 text-center w-16">Status</th>
+                    <th className="p-1.5 text-right">Actual Outcome</th>
+                    <th className="p-1.5 text-right">Benchmark Rule</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 font-mono">
+                <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
                   <tr>
-                    <td className="p-2 font-sans font-medium">1. Each visit makes money</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[0].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">1. Each visit makes money</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[0].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[0].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">{formatRM(keptPerVisit)} kept/visit</td>
-                    <td className="p-2 text-right font-sans text-slate-500">&gt; RM0</td>
+                    <td className="p-1.5 text-right">{formatRM(keptPerVisit)} kept/visit</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">&gt; RM0</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">2. Patient value ≥ 3× conversion cost</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[1].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">2. Patient value ≥ 3× conversion cost</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[1].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[1].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">{formatRM(result.patientValue)} value</td>
-                    <td className="p-2 text-right font-sans text-slate-500">≥ 3× {formatRM(inputs.patientCost)}</td>
+                    <td className="p-1.5 text-right">{formatRM(result.patientValue)} value</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≥ 3× {formatRM(inputs.patientCost)}</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">3. Monthly break-even ≤ 36 mos</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[2].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">3. Monthly break-even ≤ 36 mos</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[2].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[2].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">
+                    <td className="p-1.5 text-right">
                       {result.breakEvenMonth !== null ? `M${result.breakEvenMonth} (profit M${result.firstProfitMonth})` : 'Never'}
                     </td>
-                    <td className="p-2 text-right font-sans text-slate-500">≤ Month 36</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≤ Month 36</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">4. Funding covers deepest point</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[3].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">4. Funding covers deepest point</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[3].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[3].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">{formatRM(result.fundingNeeded)} deficit</td>
-                    <td className="p-2 text-right font-sans text-slate-500">≤ {formatRM(inputs.funding)}</td>
+                    <td className="p-1.5 text-right">{formatRM(result.fundingNeeded)} deficit</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≤ {formatRM(inputs.funding)}</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">5. Beats required annual return</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[4].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">5. Beats required annual return</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[4].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[4].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">{formatRM(result.npv)}</td>
-                    <td className="p-2 text-right font-sans text-slate-500">≥ RM0</td>
+                    <td className="p-1.5 text-right">{formatRM(result.npv)}</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≥ RM0</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">6. Providers earn enough to stay</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[5].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">6. Providers earn enough to stay</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[5].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[5].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">
+                    <td className="p-1.5 text-right">
                       Nurse: {formatRM(result.kinds.nurse.providerKeeps)}
                       {inputs.doctorSharePct > 0 ? ` · Doc: ${formatRM(result.kinds.doctor.providerKeeps)}` : ''}
                     </td>
-                    <td className="p-2 text-right font-sans text-slate-500">≥ Min expectations</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≥ Min expectations</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">7. Full-time earnings realistic by M12</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[6].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">7. Full-time earnings realistic by M12</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[6].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[6].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">
+                    <td className="p-1.5 text-right">
                       {inputs.ftSalaried ? 'Salaried' : `${formatRM(m12Earnings)}/mo in M12`}
                     </td>
-                    <td className="p-2 text-right font-sans text-slate-500">≥ {formatRM(inputs.ftIncome)} or salaried</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≥ {formatRM(inputs.ftIncome)} or salaried</td>
                   </tr>
                   <tr>
-                    <td className="p-2 font-sans font-medium">8. Enough providers for patients</td>
-                    <td className={`p-2 text-center font-sans font-bold ${allTests[7].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
+                    <td className="p-1.5 font-sans font-medium">8. Enough providers for patients</td>
+                    <td className={`p-1.5 text-center font-sans font-bold ${allTests[7].passed ? 'text-[#3F72AF]' : 'text-[#B3341F]'}`}>
                       {allTests[7].passed ? 'PASS' : 'FAIL'}
                     </td>
-                    <td className="p-2 text-right">{result.lostPct.toFixed(1)}% visits lost</td>
-                    <td className="p-2 text-right font-sans text-slate-500">≤ 5.0%</td>
+                    <td className="p-1.5 text-right">{result.lostPct.toFixed(1)}% visits lost</td>
+                    <td className="p-1.5 text-right font-sans text-slate-500">≤ 5.0%</td>
                   </tr>
                 </tbody>
               </table>
 
               {/* Provider Workload Capacity Table */}
-              <div className="space-y-2">
+              <div className="space-y-1">
                 <span className="font-bold text-xs text-slate-800 block">
-                  Is there enough work for each kind of provider?
+                  Provider Workload & Capacity Utilization
                 </span>
                 <table className="w-full text-left text-xs border border-slate-200">
                   <thead className="bg-slate-100 font-semibold text-slate-700 border-b border-slate-200">
                     <tr>
-                      <th className="p-2">Milestone</th>
-                      <th className="p-2 text-right">FT Staff</th>
-                      <th className="p-2 text-right">FT Booked %</th>
-                      <th className="p-2 text-right">FT Earnings</th>
-                      <th className="p-2 text-right">PT Nurses</th>
-                      <th className="p-2 text-right">PT Booked %</th>
-                      <th className="p-2 text-right">Doctors</th>
-                      <th className="p-2 text-right">Doc Booked %</th>
-                      <th className="p-2 text-right">Visits Lost</th>
+                      <th className="p-1.5">Milestone</th>
+                      <th className="p-1.5 text-right">FT Staff</th>
+                      <th className="p-1.5 text-right">FT Booked</th>
+                      <th className="p-1.5 text-right">FT Earnings</th>
+                      <th className="p-1.5 text-right">PT Nurses</th>
+                      <th className="p-1.5 text-right">PT Booked</th>
+                      <th className="p-1.5 text-right">Doctors</th>
+                      <th className="p-1.5 text-right">Doc Booked</th>
+                      <th className="p-1.5 text-right">Visits Lost</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 font-mono">
+                  <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
                     {milestoneMonths.map((mNum) => {
                       const row = result.months.find((m) => m.m === mNum);
                       if (!row) return null;
                       const lost = Math.round(row.lostOfficeHours + row.lostAfterHours + row.lostDoctor);
                       return (
                         <tr key={row.m}>
-                          <td className="p-2 font-sans font-medium">Month {row.m}</td>
-                          <td className="p-2 text-right">{row.ft.toFixed(1)}</td>
-                          <td className="p-2 text-right">{Math.round(row.ftBooked * 100)}%</td>
-                          <td className="p-2 text-right">{formatRM(row.ftEarnings)}</td>
-                          <td className="p-2 text-right">{row.pt.toFixed(1)}</td>
-                          <td className="p-2 text-right">{Math.round(row.ptBooked * 100)}%</td>
-                          <td className="p-2 text-right">{row.doctors.toFixed(1)}</td>
-                          <td className="p-2 text-right">{Math.round(row.docBooked * 100)}%</td>
-                          <td className={`p-2 text-right font-bold ${lost > 0 ? 'text-[#B3341F]' : 'text-slate-400'}`}>
+                          <td className="p-1.5 font-sans font-medium">Month {row.m}</td>
+                          <td className="p-1.5 text-right">{row.ft.toFixed(1)}</td>
+                          <td className="p-1.5 text-right">{Math.round(row.ftBooked * 100)}%</td>
+                          <td className="p-1.5 text-right">{formatRM(row.ftEarnings)}</td>
+                          <td className="p-1.5 text-right">{row.pt.toFixed(1)}</td>
+                          <td className="p-1.5 text-right">{Math.round(row.ptBooked * 100)}%</td>
+                          <td className="p-1.5 text-right">{row.doctors.toFixed(1)}</td>
+                          <td className="p-1.5 text-right">{Math.round(row.docBooked * 100)}%</td>
+                          <td className={`p-1.5 text-right font-bold ${lost > 0 ? 'text-[#B3341F]' : 'text-slate-400'}`}>
                             {lost > 0 ? lost : '0'}
                           </td>
                         </tr>
@@ -539,40 +563,98 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 </table>
               </div>
 
-              {/* Risk Odds Summary with dynamic uncertainty label */}
-              {riskData && (
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
-                  <div>
-                    <span className="font-bold text-slate-800">Risk Simulation ({uncertaintyLabel}): </span>
-                    <span className="font-semibold text-[#112D4E]">{riskData.positiveChanceText}</span>
+              {/* Critical Legal Questions & Statutory Framework (Moved to Page 2 per Prompt 9 Item 1 & 2) */}
+              <div className="space-y-1.5 pt-1">
+                <span className="font-bold text-xs text-slate-800 block">
+                  Critical Statutory, Operational & Regulatory Questions
+                </span>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {/* Legal Question 1: Act 586 Licence */}
+                  <div className="p-2 bg-amber-50/80 rounded-lg border border-amber-300">
+                    <span className="font-bold text-amber-950 block text-[11px]">
+                      1. Act 586 Private Healthcare Facility / Service Licence
+                    </span>
+                    <p className="text-[10.5px] text-amber-900 mt-0.5 leading-snug">
+                      Legal counsel must determine whether UNICSMED’s mobile coordination, triage, and home wound care require a licence under the Private Healthcare Facilities and Services Act 1998 (Act 586).
+                    </p>
                   </div>
-                  <div className="font-mono text-slate-600">
-                    Median: <strong>{formatRM(riskData.median, { compact: true })}</strong> · P10: {formatRM(riskData.p10, { compact: true })}
+
+                  {/* Legal Question 2: Freelance Nurse APC vs Direct Employment */}
+                  <div className="p-2 bg-amber-50/80 rounded-lg border border-amber-300">
+                    <span className="font-bold text-amber-950 block text-[11px]">
+                      2. Nurse Practising Certificate (APC) & Freelance Status
+                    </span>
+                    <p className="text-[10.5px] text-amber-900 mt-0.5 leading-snug">
+                      Confirm whether independent contractor nurses can maintain a valid Annual Practising Certificate (APC) without an institutional hospital sponsor, or whether UNICSMED must formally employ them.
+                    </p>
+                  </div>
+
+                  {/* Legal Question 3: Private Employment Agency Licence */}
+                  <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <span className="font-bold text-slate-900 block text-[11px]">
+                      3. Private Employment Agency Licence
+                    </span>
+                    <p className="text-[10.5px] text-slate-600 mt-0.5 leading-snug">
+                      Lawyer must confirm whether paying commissions to affiliate partners for nurse recruitment requires a private employment agency licence under the Private Employment Agencies Act 1981.
+                    </p>
+                  </div>
+
+                  {/* Operational Question 4: Founder Dispatch & Rota */}
+                  <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <span className="font-bold text-slate-900 block text-[11px]">
+                      4. Founder Rota & Dispatch (Y1–2)
+                    </span>
+                    <p className="text-[10.5px] text-slate-600 mt-0.5 leading-snug">
+                      Founders handle bookings, patient intake, nurse dispatch, and emergency triage until dedicated full-time support joins at month 25.
+                    </p>
+                  </div>
+
+                  {/* Legal Question 5: Dual Practice Permission */}
+                  <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <span className="font-bold text-slate-900 block text-[11px]">
+                      5. Dual Practice Permission
+                    </span>
+                    <p className="text-[10.5px] text-slate-600 mt-0.5 leading-snug">
+                      Healthcare providers with primary public or private hospital appointments may require written employer permission before undertaking home visits on UNICSMED.
+                    </p>
+                  </div>
+
+                  {/* Legal Question 6: Overseas Cloud Health Records PDPA */}
+                  <div className="p-2 bg-slate-50 rounded-lg border border-slate-200">
+                    <span className="font-bold text-slate-900 block text-[11px]">
+                      6. Cloud Health Records & PDPA Compliance
+                    </span>
+                    <p className="text-[10.5px] text-slate-600 mt-0.5 leading-snug">
+                      Counsel must confirm requirements under the Personal Data Protection Act 2010 when clinical visit records and wound photography are stored in overseas cloud services.
+                    </p>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
 
-            {/* PAGE 3: Key Assumptions & Five-Year Result (with Before Launch column) */}
-            <div className="page-break space-y-6 pt-4">
-              <div className="border-b border-slate-200 pb-2">
+            {/* =========================================================================
+                PAGE 3: Key Assumptions & Five-Year Result (with Before Launch Column)
+               ========================================================================= */}
+            <div className="page-break space-y-4 pt-2">
+              <div className="border-b border-slate-200 pb-2 flex justify-between items-center">
                 <h2 className="font-heading text-lg font-bold text-slate-900">
                   Key Assumptions & Five-Year Financial Trajectory
                 </h2>
+                <span className="text-xs text-slate-500">Page 3 of 3</span>
               </div>
 
-              {/* Key Assumptions Table (Prompt 8 Item 7) */}
-              <div className="space-y-2">
+              {/* Key Assumptions Table (Prompt 9 Item 3: all 3 tiers & all 5 patient budgets) */}
+              <div className="space-y-1.5">
                 <span className="font-bold text-xs text-slate-800 block">
                   Key Strategic Assumptions, Sources & Rationale
                 </span>
                 <table className="w-full text-left text-xs border border-slate-200">
                   <thead className="bg-slate-100 font-semibold text-slate-700 border-b border-slate-200">
                     <tr>
-                      <th className="p-2">Assumption</th>
-                      <th className="p-2 text-right">Value</th>
-                      <th className="p-2 text-center w-28">Source</th>
-                      <th className="p-2">Note / Clinical Benchmark</th>
+                      <th className="p-1.5">Assumption</th>
+                      <th className="p-1.5 text-right">Value</th>
+                      <th className="p-1.5 text-center w-24">Source</th>
+                      <th className="p-1.5">Note / Clinical Benchmark</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-[11px]">
@@ -603,8 +685,8 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                 </table>
               </div>
 
-              {/* Five-Year Financial Summary Table with Before Launch column (Prompt 8 Item 5) */}
-              <div className="space-y-2">
+              {/* Five-Year Financial Summary Table with Before Launch column */}
+              <div className="space-y-1.5 pt-1">
                 <span className="font-bold text-xs text-slate-800 block">
                   Five-Year Result Before Tax (RM)
                 </span>
@@ -664,43 +746,11 @@ export const DirectorReportModal: React.FC<DirectorReportModalProps> = ({
                   </tbody>
                 </table>
               </div>
-
-              {/* Regulatory Considerations (Prompt 8 Item 6: No invented company names or director sign-off) */}
-              <div className="space-y-2">
-                <span className="font-bold text-xs text-slate-800 block">
-                  Critical Statutory, Operational & Regulatory Considerations
-                </span>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="font-bold text-slate-900 block text-[11px]">Private Employment Agency Licence</span>
-                    <p className="text-[10px] text-slate-600 mt-0.5 leading-snug">
-                      Legal counsel must confirm whether paying commissions to affiliate partners for nurse recruitment requires a private employment agency licence.
-                    </p>
-                  </div>
-                  <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="font-bold text-slate-900 block text-[11px]">Founder Rota & Dispatch (Y1–2)</span>
-                    <p className="text-[10px] text-slate-600 mt-0.5 leading-snug">
-                      Founders handle bookings, patient support, nurse dispatch, and emergency triage until dedicated support joins at month 25.
-                    </p>
-                  </div>
-                  <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="font-bold text-slate-900 block text-[11px]">Dual Practice Permission</span>
-                    <p className="text-[10px] text-slate-600 mt-0.5 leading-snug">
-                      Healthcare providers with primary hospital appointments may require employer permission before undertaking home visits.
-                    </p>
-                  </div>
-                  <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="font-bold text-slate-900 block text-[11px]">Cloud Health Records PDPA</span>
-                    <p className="text-[10px] text-slate-600 mt-0.5 leading-snug">
-                      Legal counsel must confirm requirements under personal data protection laws when clinical records and wound photos are stored in overseas cloud services.
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

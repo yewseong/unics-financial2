@@ -29,10 +29,10 @@ A financial viability simulation dashboard for UNICSMED's **Wound Care On Demand
   - `bookingFee` (base RM50) is fully user-configurable, removing hardcoded calculations across the simulator.
 - **Eight Viability Tests**:
   1. *Each visit makes money*: Kept per visit (`unit.contribution - payrollPerVisit - affiliatePerVisit > 0`).
-  2. *Patient value ≥ 3× marketing*: Lifetime margin covers acquisition costs (`patientValue >= 3 * patientCost`).
+  2. *Patient value ≥ 3× marketing*: Lifetime margin covers the cost to find each patient (`patientValue >= 3 * patientCost`).
   3. *Monthly break-even within 36 months*: Sustained monthly operating profitability.
   4. *Funding covers deepest point*: Committed capital pool covers maximum cumulative cash deficit.
-  5. *Beats required annual return*: Discounted 5-year cash flows yield NPV ≥ RM0.
+  5. *Beats required annual return*: Discounted 5-year cash flows yield positive discounted value ≥ RM0.
   6. *Providers earn enough to stay*: Competitive take-home for nurses and doctors.
   7. *Full-time earnings realistic by Month 12*: Target income achieved or salaried.
   8. *Demand can be served*: Lost visits do not exceed 5% of cumulative demand (`lostPct <= 5%`).
@@ -41,7 +41,7 @@ A financial viability simulation dashboard for UNICSMED's **Wound Care On Demand
   - Part 2: Partner tier earnings table showing Bronze, Silver, and Gold rates, monthly bookings, and affiliate earnings.
   - Part 3: Partners vs direct recruitment comparison (onboarding vs commission cost per recruit).
   - Part 4: Monthly recruitment snapshot table across milestones (M3, 6, 12, 24, 36, 60).
-- **Monte Carlo Risk Simulation**:
+- **Risk Simulation (2,000 runs)**:
   - 2,000-run simulation with triangular parameter distributions and shared core-team pay scaling factor.
 - **Waterfall & Workload Tables**:
   - One-visit cash waterfall reconciling patient billings to net platform contribution after partner commission.

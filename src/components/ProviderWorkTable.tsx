@@ -38,12 +38,12 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
           </div>
 
           {anyLost ? (
-            <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60">
+            <div className="flex items-center gap-1.5 text-[13px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>Visits are lost due to provider supply caps in some months</span>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-xs text-[#112D4E] dark:text-[#DBE2EF] bg-[#DBE2EF] dark:bg-[#112D4E] px-3 py-1.5 rounded-lg border border-[#3F72AF]/40 dark:border-[#3F72AF]/60">
+            <div className="flex items-center gap-1.5 text-[13px] text-[#112D4E] dark:text-[#DBE2EF] bg-[#DBE2EF] dark:bg-[#112D4E] px-3 py-1.5 rounded-lg border border-[#3F72AF]/40 dark:border-[#3F72AF]/60">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-[#3F72AF] dark:text-[#7FA8D9]" />
               <span>Provider capacity satisfies 100% of patient visit demand</span>
             </div>
@@ -55,7 +55,7 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
                   <th scope="col" className="py-3 px-4 whitespace-nowrap">Month</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">Full-time Staff</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">FT Booked %</th>
@@ -93,7 +93,7 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
                       <td className="py-3.5 px-4 text-right font-medium text-slate-900 dark:text-slate-100">
                         {formatRM(row.ftEarnings)}
                         {inputs.ftSalaried && (
-                          <span className="text-[10px] text-slate-400 font-sans ml-1">(salary)</span>
+                          <span className="text-[13px] text-slate-400 font-sans ml-1">(salary)</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right text-slate-700 dark:text-slate-300">
@@ -114,11 +114,11 @@ export const ProviderWorkTable: React.FC<ProviderWorkTableProps> = ({ inputs, re
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         {visitsLost > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold font-sans text-xs">
+                          <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold font-sans text-[13px]">
                             {visitsLost} lost
                           </span>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500 font-sans text-xs">
+                          <span className="text-slate-400 dark:text-slate-500 font-sans text-[13px]">
                             None (0)
                           </span>
                         )}

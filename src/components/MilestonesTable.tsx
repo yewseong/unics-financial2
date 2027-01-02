@@ -37,7 +37,7 @@ export const MilestonesTable: React.FC<MilestonesTableProps> = ({ result }) => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm font-sans border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 font-semibold tracking-wide">
                   <th scope="col" className="py-3 px-4 whitespace-nowrap">Month</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">New Patients</th>
                   <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">Visits</th>

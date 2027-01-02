@@ -43,7 +43,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
       passed: test2Passed,
       actualText: `${formatRM(result.patientValue)} value vs ${formatRM(3 * inputs.patientCost)} (3× ${formatRM(inputs.patientCost)})`,
       targetText: 'Value ≥ 3× cost per conversion',
-      explanation: 'Patient cumulative lifetime margin comfortably covers customer acquisition cost (ad spend and referrals).',
+      explanation: 'Patient cumulative lifetime margin comfortably covers the cost to find each patient (ad spend and referrals).',
     },
     {
       id: 'test-3',
@@ -67,7 +67,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
       passed: test5Passed,
       actualText: `${formatRM(result.npv)} value created above the ${inputs.requiredReturnPct}% yearly return`,
       targetText: 'Net Present Value ≥ RM0',
-      explanation: 'The discounted 5-year future cash flows clear UNICSMED’s required hurdle rate of capital.',
+      explanation: 'The discounted 5-year future cash flows clear UNICSMED’s required annual return rate of capital (15%).',
     },
     {
       id: 'test-6',
@@ -110,7 +110,7 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
               Eight Viability Tests
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Objective operational and financial hurdles UNICSMED must satisfy before proceeding to platform launch.
+              Objective operational and financial tests UNICSMED must satisfy before proceeding to platform launch.
             </p>
           </div>
 
@@ -137,11 +137,11 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-2">
-                    <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                    <span className="text-[13px] font-semibold text-slate-400 dark:text-slate-500">
                       Test 0{index + 1}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-bold ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[13px] font-bold ${
                         test.passed
                           ? 'bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] border border-[#3F72AF]/40 dark:border-[#3F72AF]/60'
                           : 'bg-rose-50 dark:bg-rose-950/80 text-[#B3341F] dark:text-[#FF8B78] border border-[#B3341F]/30 dark:border-[#FF8B78]/40'
@@ -160,19 +160,19 @@ export const ViabilityTests: React.FC<ViabilityTestsProps> = ({
                     {test.title}
                   </h3>
 
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
                     {test.explanation}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 font-mono text-xs space-y-1">
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 font-mono text-[13px] space-y-1">
                   <div className="flex justify-between items-baseline gap-2">
                     <span className="text-slate-400 font-sans shrink-0">Outcome:</span>
                     <span className={`font-semibold text-right ${test.passed ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}`}>
                       {test.actualText}
                     </span>
                   </div>
-                  <div className="flex justify-between items-baseline text-[11px] text-slate-400 dark:text-slate-500 font-sans gap-2">
+                  <div className="flex justify-between items-baseline text-[13px] text-slate-400 dark:text-slate-500 font-sans gap-2">
                     <span className="shrink-0">Target rule:</span>
                     <span className="text-right">{test.targetText}</span>
                   </div>

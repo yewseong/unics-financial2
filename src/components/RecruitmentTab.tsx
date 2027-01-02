@@ -95,7 +95,7 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
           Recruitment & Partner Programme
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-          Detailed analysis of patient acquisition spend scaling, nurse direct recruitment economics, and the tiered affiliate partner programme.
+          Detailed analysis of patient marketing spend scaling, nurse direct recruitment economics, and the tiered affiliate partner programme.
         </p>
       </div>
 
@@ -107,11 +107,11 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
               <TrendingUp className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               1. How Much to Spend on Finding Patients
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
               Impact of scaling patient marketing budgets (0.5× to 3.0×) across all 5 years on cash flow and demand fulfillment.
             </p>
           </div>
-          <div className="flex items-start gap-2 bg-[#DBE2EF]/40 dark:bg-slate-800/80 px-3.5 py-2.5 rounded-lg border border-[#3F72AF]/20 max-w-md text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex items-start gap-2 bg-[#DBE2EF]/40 dark:bg-slate-800/80 px-3.5 py-2.5 rounded-lg border border-[#3F72AF]/20 max-w-md text-[13px] text-slate-600 dark:text-slate-300">
             <AlertCircle className="w-4 h-4 text-[#3F72AF] dark:text-[#7FA8D9] shrink-0 mt-0.5" />
             <span>
               <strong>Diminishing Returns:</strong> Note that cost per conversion usually rises as spending grows due to audience saturation and competitive ad auction bidding.
@@ -139,12 +139,12 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
                     <span className="font-heading font-bold text-sm text-slate-900 dark:text-slate-100 min-w-28">
                       {sc.label}
                     </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="text-[13px] text-slate-500 dark:text-slate-400">
                       Y1: <strong className="text-slate-700 dark:text-slate-200">{formatRM(sc.y1Budget)}/mo</strong> · Y5: <strong className="text-slate-700 dark:text-slate-200">{formatRM(sc.y5Budget)}/mo</strong>
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs font-mono">
+                  <div className="flex items-center gap-4 text-[13px] font-mono">
                     <span
                       className={`px-2 py-0.5 rounded font-semibold ${
                         sc.lostPct <= 5
@@ -183,17 +183,17 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
               <Award className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
               2. What Partners Earn
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
               Affiliate earnings per tier calculated on <strong>{commissionBaseName}</strong> ({formatRM(feeBase)} base).
             </p>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF]">
+          <span className="text-[13px] font-semibold px-2.5 py-1 rounded bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF]">
             {inputs.affiliates ? 'Partner Programme Active' : 'Partner Programme Off'}
           </span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full text-left text-[13px] border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
                 <th className="py-3 px-4 font-semibold">Tier Level</th>
@@ -219,7 +219,7 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
                 </td>
                 <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100">
                   {formatRM(bronzeMonthlyEarnings)}{' '}
-                  <span className="text-[11px] font-sans font-normal text-slate-400">
+                  <span className="text-[13px] font-sans font-normal text-slate-400">
                     (at {bronzeHalfSilver} bookings)
                   </span>
                 </td>
@@ -239,7 +239,7 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
                 </td>
                 <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100">
                   {formatRM(silverMonthlyEarnings)}{' '}
-                  <span className="text-[11px] font-sans font-normal text-slate-400">
+                  <span className="text-[13px] font-sans font-normal text-slate-400">
                     (at {inputs.tier2From} bookings)
                   </span>
                 </td>
@@ -259,7 +259,7 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
                 </td>
                 <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100">
                   {formatRM(goldMonthlyEarnings)}{' '}
-                  <span className="text-[11px] font-sans font-normal text-slate-400">
+                  <span className="text-[13px] font-sans font-normal text-slate-400">
                     (at {inputs.tier3From} bookings)
                   </span>
                 </td>
@@ -276,8 +276,8 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
             <GitCompare className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
             3. Partners Against Direct Recruitment
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Comparing long-term cash flow, lost visits, and acquisition cost efficiency between direct hiring and affiliate recruitment.
+          <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+            Comparing long-term cash flow, lost visits, and cost to find new nurses between direct hiring and affiliate recruitment.
           </p>
         </div>
 
@@ -289,12 +289,12 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
                 <span className="font-heading font-bold text-sm text-slate-900 dark:text-slate-100">
                   With Affiliate Partners (On)
                 </span>
-                <span className="text-xs font-mono font-semibold text-[#3F72AF] dark:text-[#7FA8D9]">
+                <span className="text-[13px] font-mono font-semibold text-[#3F72AF] dark:text-[#7FA8D9]">
                   {simWithPartners.lostPct.toFixed(1)}% lost
                 </span>
               </div>
               <div className="flex justify-between items-baseline">
-                <span className="text-xs text-slate-500 dark:text-slate-400">Five-Year Net Cash:</span>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">Five-Year Net Cash:</span>
                 <span className={`text-base font-bold font-mono ${simWithPartners.fiveYearCash >= 0 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}`}>
                   {formatRM(simWithPartners.fiveYearCash)}
                 </span>
@@ -306,12 +306,12 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
                 <span className="font-heading font-bold text-sm text-slate-900 dark:text-slate-100">
                   Without Affiliate Partners (Off)
                 </span>
-                <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-400">
+                <span className="text-[13px] font-mono font-semibold text-slate-600 dark:text-slate-400">
                   {simWithoutPartners.lostPct.toFixed(1)}% lost
                 </span>
               </div>
               <div className="flex justify-between items-baseline">
-                <span className="text-xs text-slate-500 dark:text-slate-400">Five-Year Net Cash:</span>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">Five-Year Net Cash:</span>
                 <span className={`text-base font-bold font-mono ${simWithoutPartners.fiveYearCash >= 0 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}`}>
                   {formatRM(simWithoutPartners.fiveYearCash)}
                 </span>
@@ -322,29 +322,29 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
           {/* Cost Per Nurse Comparison */}
           <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-5 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
             <div>
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Cost of Acquisition per Nurse
+              <span className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Cost per New Nurse
               </span>
               <div className="grid grid-cols-2 gap-4 mt-3">
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-500 block">Direct Recruitment</span>
+                  <span className="text-[13px] text-slate-500 block">Direct Recruitment</span>
                   <span className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1 block">
                     {formatRM(inputs.nurseCost)}
                   </span>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Upfront ad conversion cost</span>
+                  <span className="text-[13px] text-slate-400 mt-0.5 block">Upfront ad spend</span>
                 </div>
 
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-500 block">Partner Nurse (Stay Cost)</span>
+                  <span className="text-[13px] text-slate-500 block">Partner Nurse (Stay Cost)</span>
                   <span className="text-base font-bold font-mono text-[#3F72AF] dark:text-[#7FA8D9] mt-1 block">
                     {formatRM(avgCommissionCostPerNurse)}
                   </span>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Total commissions over tenure</span>
+                  <span className="text-[13px] text-slate-400 mt-0.5 block">Total commissions over tenure</span>
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-4 leading-relaxed">
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-4 leading-relaxed">
               Direct recruitment costs <strong>{formatRM(inputs.nurseCost)}</strong> cash immediately per nurse. A partner nurse costs <strong>{formatRM(avgCommissionCostPerNurse)}</strong> in trailing commission over their average stay, but requires zero upfront advertising cash.
             </p>
           </div>
@@ -358,13 +358,13 @@ export const RecruitmentTab: React.FC<RecruitmentTabProps> = ({ inputs, result }
             <Users className="w-5 h-5 text-[#3F72AF] dark:text-[#7FA8D9]" />
             4. Monthly Recruitment Snapshot
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
             Key milestones tracking patient inflows, direct nurse intake, and partner growth over time.
           </p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full text-left text-[13px] border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
                 <th className="py-3 px-3 font-semibold">Milestone</th>

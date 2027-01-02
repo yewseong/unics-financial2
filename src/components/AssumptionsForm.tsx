@@ -4,6 +4,7 @@ import { INPUT_CATEGORIES } from '../constants/presets.ts';
 import { AssumptionsMetadataMap, AssumptionSource } from '../types.ts';
 import { INPUT_LIMITS } from '../utils/storage.ts';
 import { formatRM } from '../utils/format.ts';
+import { computeShareSplit } from '../utils/shares.ts';
 import { RotateCcw, Undo2, HelpCircle, Tag, Server, Check } from 'lucide-react';
 
 interface NumberBoxProps {
@@ -157,27 +158,23 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
 
     // Basic & Advanced mutual balancing rule:
     if (key === 'basicSharePct') {
-      const updates: Partial<Inputs> = { basicSharePct: clamped };
-      if (clamped + inputs.advancedSharePct > 100) {
-        updates.advancedSharePct = 100 - clamped;
-      }
+      const split = computeShareSplit(clamped);
       if (onChangeMultipleInputs) {
-        onChangeMultipleInputs(updates, recordHistory);
+        onChangeMultipleInputs(split, recordHistory);
       } else {
-        onChangeInput('basicSharePct', clamped, recordHistory);
+        onChangeInput('basicSharePct', split.basicSharePct, recordHistory);
+        onChangeInput('advancedSharePct', split.advancedSharePct, false);
       }
       return;
     }
 
     if (key === 'advancedSharePct') {
-      const updates: Partial<Inputs> = { advancedSharePct: clamped };
-      if (inputs.basicSharePct + clamped > 100) {
-        updates.basicSharePct = 100 - clamped;
-      }
+      const split = computeShareSplit(100 - clamped);
       if (onChangeMultipleInputs) {
-        onChangeMultipleInputs(updates, recordHistory);
+        onChangeMultipleInputs({ basicSharePct: split.basicSharePct, advancedSharePct: split.advancedSharePct }, recordHistory);
       } else {
-        onChangeInput('advancedSharePct', clamped, recordHistory);
+        onChangeInput('advancedSharePct', split.advancedSharePct, recordHistory);
+        onChangeInput('basicSharePct', split.basicSharePct, false);
       }
       return;
     }
@@ -217,7 +214,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
             <button
               onClick={onUndo}
               disabled={!canUndo}
-              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors min-h-[44px] ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg border transition-colors min-h-[44px] ${
                 canUndo
                   ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                   : 'bg-slate-100 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed'
@@ -229,7 +226,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
 
             <button
               onClick={onResetToBase}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[44px]"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors min-h-[44px]"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Reset to base case</span>
@@ -241,7 +238,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
         <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/60 rounded-xl overflow-x-auto">
           <button
             onClick={() => setActiveCategory('all')}
-            className={`px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
+            className={`px-3 py-2 text-[13px] font-medium rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
               activeCategory === 'all'
                 ? 'bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -253,7 +250,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className={`px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
+              className={`px-3 py-2 text-[13px] font-medium rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
                 activeCategory === cat.id
                   ? 'bg-[#112D4E] text-[#F9F7F7] dark:bg-[#3F72AF] dark:text-white shadow-xs font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -278,7 +275,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                   <h3 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100">
                     {category.title}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
                     {category.description}
                   </p>
                 </div>
@@ -298,15 +295,15 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                         className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/60 space-y-2.5"
                       >
                         {/* Group qualified title & Label */}
-                        <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                        <div className="flex items-center justify-between text-[13px] font-medium text-slate-700 dark:text-slate-300">
                           <label htmlFor={`input-${field.key}`} className="flex flex-col cursor-pointer">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
+                            <span className="text-[13px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
                               {field.groupTitle}
                             </span>
                             <span className="font-semibold text-slate-900 dark:text-slate-100">{field.label}</span>
                           </label>
                           <div className="flex items-center gap-1 self-start">
-                            <span className="text-[11px] font-mono text-slate-400">
+                            <span className="text-[13px] font-mono text-slate-400">
                               [{field.min} - {field.max}{field.unit ? ` ${field.unit}` : ''}]
                             </span>
                             <button
@@ -358,7 +355,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
 
                         {/* Help Text */}
                         {isHelpOpen && (
-                          <div className="text-[11px] text-[#112D4E] dark:text-[#DBE2EF] bg-[#DBE2EF]/60 dark:bg-[#112D4E]/60 p-2 rounded border border-[#3F72AF]/30 dark:border-[#3F72AF]/50 leading-tight">
+                          <div className="text-[13px] text-[#112D4E] dark:text-[#DBE2EF] bg-[#DBE2EF]/60 dark:bg-[#112D4E]/60 p-2 rounded border border-[#3F72AF]/30 dark:border-[#3F72AF]/50 leading-tight">
                             {field.helpText}
                           </div>
                         )}
@@ -366,7 +363,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                         {/* Source Mark Selector */}
                         <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <span className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
                               <Tag className="w-3 h-3" />
                               <span>Source:</span>
                             </span>
@@ -378,7 +375,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                                     key={opt.id}
                                     type="button"
                                     onClick={() => handleSetSource(field.key, opt.id)}
-                                    className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
+                                    className={`px-2 py-0.5 text-[13px] font-semibold rounded border transition-colors ${
                                       isSelected
                                         ? opt.activeClass
                                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300'
@@ -398,13 +395,13 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                               value={meta.note}
                               placeholder="Add clinical quote / reference notes..."
                               onChange={(e) => handleSetNote(field.key, e.target.value)}
-                              className="w-full text-[11px] px-2 py-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-[#3F72AF]"
+                              className="w-full text-[13px] px-2 py-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-[#3F72AF]"
                             />
                           ) : (
                             <button
                               type="button"
                               onClick={() => setOpenNoteKey(field.key)}
-                              className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
+                              className="text-[13px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
                             >
                               + Add reference note
                             </button>
@@ -425,14 +422,14 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                         className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/60 space-y-3 flex flex-col justify-between"
                       >
                         <div className="space-y-1">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
+                          <span className="text-[13px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
                             {choice.groupTitle}
                           </span>
-                          <h4 className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                          <h4 className="font-semibold text-[13px] text-slate-900 dark:text-slate-100">
                             {choice.label}
                           </h4>
                           {choice.helpText && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="text-[13px] text-slate-500 dark:text-slate-400">
                               {choice.helpText}
                             </p>
                           )}
@@ -447,7 +444,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                                 key={String(opt.value)}
                                 type="button"
                                 onClick={() => onChangeInput(choice.key, opt.value as any)}
-                                className={`py-1.5 px-2 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] text-center ${
+                                className={`py-1.5 px-2 text-[13px] font-semibold rounded-md transition-all flex items-center justify-center gap-1 min-h-[36px] text-center ${
                                   isSelected
                                     ? 'bg-[#112D4E] text-white shadow-xs dark:bg-[#7FA8D9] dark:text-[#0B1A2E]'
                                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -462,7 +459,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
 
                         {/* Source Tag */}
                         <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                          <span className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
                             <Tag className="w-3 h-3" />
                             <span>Source:</span>
                           </span>
@@ -472,7 +469,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                                 key={opt.id}
                                 type="button"
                                 onClick={() => handleSetSource(choice.key, opt.id)}
-                                className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
+                                className={`px-2 py-0.5 text-[13px] font-semibold rounded border transition-colors ${
                                   meta.source === opt.id
                                     ? opt.activeClass
                                     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
@@ -497,7 +494,7 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                         Published Infrastructure Cost Comparison (Render vs Cloudflare)
                       </h4>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300">
                       Monthly hosting bills under published pricing (Render container services + managed Postgres vs Cloudflare Workers + R2 + D1/Hyperdrive), including {inputs.otherSoftwareUsd} USD other software.
                     </p>
 
@@ -507,11 +504,11 @@ export const AssumptionsForm: React.FC<AssumptionsFormProps> = ({
                           key={hc.month}
                           className="bg-white dark:bg-slate-900 border border-[#DBE2EF] dark:border-slate-800 rounded-lg p-3 space-y-1.5"
                         >
-                          <div className="flex items-center justify-between text-xs border-b border-slate-100 dark:border-slate-800 pb-1 font-semibold text-slate-700 dark:text-slate-300">
+                          <div className="flex items-center justify-between text-[13px] border-b border-slate-100 dark:border-slate-800 pb-1 font-semibold text-slate-700 dark:text-slate-300">
                             <span>Month {hc.month}</span>
-                            <span className="text-slate-500 font-mono text-[11px]">{Math.round(hc.visits)} visits</span>
+                            <span className="text-slate-500 font-mono text-[13px]">{Math.round(hc.visits)} visits</span>
                           </div>
-                          <div className="text-xs space-y-1 font-mono">
+                          <div className="text-[13px] space-y-1 font-mono">
                             <div className="flex justify-between items-center">
                               <span className="text-slate-500 font-sans">Render:</span>
                               <span className="font-semibold text-slate-900 dark:text-slate-100">

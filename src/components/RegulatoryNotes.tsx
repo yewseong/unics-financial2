@@ -72,7 +72,7 @@ export const RegulatoryNotes: React.FC = () => {
             </h2>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-            Critical statutory, regulatory, and legal hurdles in Malaysia that sit outside this financial simulation model and require senior legal counsel before commercial launch.
+            Critical statutory, regulatory, and legal governance requirements in Malaysia that sit outside this financial simulation model and require senior legal counsel before commercial launch.
           </p>
         </div>
 
@@ -87,7 +87,7 @@ export const RegulatoryNotes: React.FC = () => {
                   <div className="p-2 bg-[#DBE2EF] dark:bg-[#112D4E] rounded-lg shrink-0">
                     {item.icon}
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-[13px] font-semibold text-slate-500 dark:text-slate-400">
                     {item.tag}
                   </span>
                 </div>
@@ -96,7 +96,7 @@ export const RegulatoryNotes: React.FC = () => {
                   {item.title}
                 </h3>
 
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+                <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
                   {item.content}
                 </p>
               </div>

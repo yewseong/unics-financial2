@@ -148,18 +148,18 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
             <h2 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Where One Visit’s Money Goes
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-              Unit economics waterfall per patient visit. Shows the exact cash reconciliation from gross patient payment to UNICSMED’s retained contribution margin.
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
+              Per-visit cash reconciliation waterfall. Shows the exact cash reconciliation from gross patient payment to UNICSMED’s retained contribution margin.
             </p>
           </div>
 
-          <div className="text-xs font-mono font-semibold bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] px-3 py-1.5 rounded-lg border border-[#3F72AF]/40 dark:border-[#3F72AF]/60 self-start sm:self-auto">
+          <div className="text-[13px] font-mono font-semibold bg-[#DBE2EF] dark:bg-[#112D4E] text-[#112D4E] dark:text-[#DBE2EF] px-3 py-1.5 rounded-lg border border-[#3F72AF]/40 dark:border-[#3F72AF]/60 self-start sm:self-auto">
             <span>UNICSMED Keeps: {formatRM(keptPerVisit)}</span>
           </div>
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-4 text-[13px] text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-xs bg-[#112D4E] dark:bg-[#7FA8D9]" />
             <span className="text-slate-700 dark:text-slate-300">Base / Total Retained</span>
@@ -254,7 +254,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                         y={y - 8}
                         textAnchor="middle"
                         fill="currentColor"
-                        className="text-[11px] font-mono font-bold fill-slate-700 dark:fill-slate-200 select-none"
+                        className="text-[13px] font-mono font-bold fill-slate-700 dark:fill-slate-200 select-none"
                       >
                         {bar.value >= 0 && bar.type !== 'start' && bar.type !== 'total' ? '+' : ''}
                         {formatRM(bar.value)}
@@ -276,7 +276,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
                 >
-                  <p className="text-[11px] leading-tight break-words font-medium">
+                  <p className="text-[13px] leading-tight break-words font-medium">
                     {bar.label}
                   </p>
                 </div>
@@ -287,7 +287,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
         {/* Active Item Description Callout */}
         {hoveredIdx !== null && (
-          <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-lg p-3 text-xs flex items-center justify-between gap-4">
+          <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-lg p-3 text-[13px] flex items-center justify-between gap-4">
             <div>
               <span className="font-bold text-slate-900 dark:text-white mr-2">
                 {barData[hoveredIdx].label}:

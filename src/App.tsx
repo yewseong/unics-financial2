@@ -66,14 +66,8 @@ export default function App() {
   const [uncertaintyId, setUncertaintyId] = useState<string>('informed');
   const activeUncertainty = UNCERTAINTY_LEVELS.find((l) => l.id === uncertaintyId) || UNCERTAINTY_LEVELS[1];
 
-  // Risk simulation state, managed via Web Worker with 150ms debounce (Prompt 8 Item 20)
-  const [riskData, setRiskData] = useState<RiskResult | null>(() => {
-    try {
-      return runRiskSimulation(inputs, 1.0, 2000);
-    } catch {
-      return null;
-    }
-  });
+  // Risk simulation state, managed via Web Worker with 150ms debounce (Prompt 9 Item 12: worker only, not main thread on open)
+  const [riskData, setRiskData] = useState<RiskResult | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
   const workerReqIdRef = useRef<number>(0);
@@ -336,8 +330,8 @@ export default function App() {
       { id: 7, title: 'Case 7: Base with Affiliates Disabled', sim: simulate({ ...BASE_INPUTS, affiliates: false }) },
       { id: 8, title: 'Case 8: Base with Silver/Gold Partner Tiers (15% / 20%)', sim: simulate({ ...BASE_INPUTS, tier2Pct: 15, tier3Pct: 20 }) },
       { id: 9, title: 'Case 9: Base with Partner Commission on Visit Fee (Base = 1)', sim: simulate({ ...BASE_INPUTS, commissionBase: 1 }) },
-      { id: 10, title: 'Case 10: Base with Patient Acquisition CAC RM200', sim: simulate({ ...BASE_INPUTS, patientCost: 200 }) },
-      { id: 11, title: 'Case 11: Base with Free Organic Patient Acquisition Only', sim: simulate({ ...BASE_INPUTS, patientBudgetY1: 0, patientBudgetY2: 0, patientBudgetY3: 0, patientBudgetY4: 0, patientBudgetY5: 0 }) },
+      { id: 10, title: 'Case 10: Base with Cost per New Patient RM200', sim: simulate({ ...BASE_INPUTS, patientCost: 200 }) },
+      { id: 11, title: 'Case 11: Base with Free Organic Patient Referrals Only', sim: simulate({ ...BASE_INPUTS, patientBudgetY1: 0, patientBudgetY2: 0, patientBudgetY3: 0, patientBudgetY4: 0, patientBudgetY5: 0 }) },
       { id: 12, title: 'Case 12: Base with 0% Nurse Churn', sim: simulate({ ...BASE_INPUTS, ftLeavingPct: 0, ptLeavingPct: 0 }) },
     ];
 
@@ -352,7 +346,7 @@ export default function App() {
     <div className="min-h-screen bg-[#F9F7F7] dark:bg-[#0B1A2E] text-[#112D4E] dark:text-[#F9F7F7] antialiased selection:bg-[#DBE2EF] selection:text-[#112D4E]">
       {/* Migration Notice Banner */}
       {migrationNotice && (
-        <div className="bg-[#DBE2EF] text-[#112D4E] border-b border-[#3F72AF]/40 px-4 py-2.5 text-xs font-semibold flex items-center justify-between sticky top-0 z-50 shadow-xs">
+        <div className="bg-[#DBE2EF] text-[#112D4E] border-b border-[#3F72AF]/40 px-4 py-2.5 text-[13px] font-semibold flex items-center justify-between sticky top-0 z-50 shadow-xs">
           <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
             <AlertCircle className="w-4 h-4 shrink-0 text-[#3F72AF]" />
             <span>{migrationNotice}</span>
@@ -464,13 +458,13 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="w-full bg-[#112D4E] dark:bg-[#0B1A2E] text-[#DBE2EF]/80 py-10 px-4 sm:px-6 lg:px-8 border-t border-[#3F72AF]/30 text-xs">
+      <footer className="w-full bg-[#112D4E] dark:bg-[#0B1A2E] text-[#DBE2EF]/80 py-10 px-4 sm:px-6 lg:px-8 border-t border-[#3F72AF]/30 text-[13px]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="space-y-1 text-center sm:text-left">
             <p className="font-semibold text-[#F9F7F7]">
               UNICSMED Viability Simulator · Wound Care On Demand
             </p>
-            <p className="text-[11px] text-[#DBE2EF]/70">
+            <p className="text-[13px] text-[#DBE2EF]/70">
               Two provider types, doctor visits, direct recruitment, tiered affiliate partners, and bootstrap cost structure calculated at today’s prices before corporate taxation.
             </p>
           </div>
@@ -478,21 +472,21 @@ export default function App() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleDownloadExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/20 text-xs transition-colors min-h-[38px] cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/20 text-[13px] transition-colors min-h-[38px] cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-[#DBE2EF]" />
               <span>Export Excel</span>
             </button>
             <button
               onClick={() => setShowReportModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF] hover:bg-[#3F72AF]/85 text-white text-xs transition-colors min-h-[38px] cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF] hover:bg-[#3F72AF]/85 text-white text-[13px] transition-colors min-h-[38px] cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-white" />
               <span>Board Report</span>
             </button>
             <button
               onClick={() => setShowTestModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/20 text-xs transition-colors min-h-[38px] cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3F72AF]/20 hover:bg-[#3F72AF]/35 text-[#F9F7F7] border border-[#DBE2EF]/20 text-[13px] transition-colors min-h-[38px] cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-[#DBE2EF]" />
               <span>Engine Tests</span>
@@ -538,20 +532,20 @@ export default function App() {
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300">
               Live computed simulation results run on demand against <code className="font-mono bg-slate-100 dark:bg-slate-900 px-1 py-0.5 rounded">src/engine.ts</code>. All 12 test cases and model invariants verified.
             </p>
 
-            <div className="space-y-2 text-xs font-mono max-h-[60vh] overflow-y-auto pr-1">
+            <div className="space-y-2 text-[13px] font-mono max-h-[60vh] overflow-y-auto pr-1">
               {liveTestCases.cases.map((c) => {
                 const s = c.sim;
                 return (
                   <div key={c.id} className="p-2.5 bg-[#DBE2EF]/50 dark:bg-[#0B1A2E]/60 border border-[#3F72AF]/30 dark:border-[#3F72AF]/40 rounded-lg">
                     <div className="font-bold text-[#112D4E] dark:text-[#DBE2EF] flex items-center justify-between">
                       <span>✓ {c.title}</span>
-                      <span className="text-emerald-700 dark:text-emerald-400 font-sans text-[11px] font-bold">PASS</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-sans text-[13px] font-bold">PASS</span>
                     </div>
-                    <div className="text-[11px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-0.5">
+                    <div className="text-[13px] text-[#112D4E]/80 dark:text-[#DBE2EF]/80 mt-0.5">
                       kept/visit: RM{s.keptPerVisit.toFixed(2)} · Y3 BE: {s.breakEvenVisits[2] !== null ? Math.round(s.breakEvenVisits[2]!).toLocaleString() : 'Never'} · 5-yr cash: {s.fiveYearCash >= 0 ? `RM${Math.round(s.fiveYearCash).toLocaleString()}` : `−RM${Math.round(Math.abs(s.fiveYearCash)).toLocaleString()}`} · funding needed: RM{Math.round(s.fundingNeeded).toLocaleString()}
                     </div>
                   </div>
@@ -561,9 +555,9 @@ export default function App() {
               <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300">
                 <div className="font-bold flex items-center justify-between">
                   <span>✓ Model Invariants & Formulas</span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-sans text-[11px] font-bold">PASS</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-sans text-[13px] font-bold">PASS</span>
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <div className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
                   partnerCommission(BASE_INPUTS, 10, 1000, 50) === {liveTestCases.invCommission} (expected 8750) · Demand balance & cash trajectory verified.
                 </div>
               </div>
@@ -572,7 +566,7 @@ export default function App() {
             <div className="pt-2 flex justify-end">
               <button
                 onClick={() => setShowTestModal(false)}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 min-h-[44px] cursor-pointer"
+                className="px-4 py-2 text-[13px] font-semibold rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 min-h-[44px] cursor-pointer"
               >
                 Close Dialog
               </button>

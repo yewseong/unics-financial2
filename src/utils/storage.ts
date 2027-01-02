@@ -239,6 +239,30 @@ const RESETTABLE_METADATA_KEYS: (keyof Inputs)[] = [
   'otherSoftwareUsd',
 ];
 
+export function filterValidAssumptionsMetadata(parsed: Record<string, any>): { metadata: AssumptionsMetadataMap; wasPruned: boolean } {
+  const validKeys = Object.keys(DEFAULT_ASSUMPTIONS_METADATA) as (keyof typeof DEFAULT_ASSUMPTIONS_METADATA)[];
+  const validKeySet = new Set<string>(validKeys);
+  let wasPruned = false;
+
+  if (parsed && typeof parsed === 'object') {
+    for (const k of Object.keys(parsed)) {
+      if (!validKeySet.has(k)) {
+        wasPruned = true;
+      }
+    }
+  }
+
+  const result: AssumptionsMetadataMap = {};
+  for (const k of validKeys) {
+    if (parsed && parsed[k] && typeof parsed[k] === 'object' && parsed[k].source) {
+      result[k] = parsed[k];
+    } else {
+      result[k] = DEFAULT_ASSUMPTIONS_METADATA[k];
+    }
+  }
+  return { metadata: result, wasPruned };
+}
+
 export function loadStoredAssumptionsMetadata(): AssumptionsMetadataMap {
   try {
     const storage = getStorage();
@@ -262,11 +286,11 @@ export function loadStoredAssumptionsMetadata(): AssumptionsMetadataMap {
       }
     }
 
-    const merged = { ...DEFAULT_ASSUMPTIONS_METADATA, ...parsed };
-    if (modified) {
-      saveStoredAssumptionsMetadata(merged);
+    const { metadata: filtered, wasPruned } = filterValidAssumptionsMetadata(parsed);
+    if (modified || wasPruned) {
+      saveStoredAssumptionsMetadata(filtered);
     }
-    return merged;
+    return filtered;
   } catch (e) {
     console.error('Failed to load assumptions metadata:', e);
     return DEFAULT_ASSUMPTIONS_METADATA;

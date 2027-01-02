@@ -2,7 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { Inputs } from '../engine.ts';
 import { SimulationResult, ActualMonthData } from '../types.ts';
 import { formatRM, formatNumber, calculateChartTicks } from '../utils/format.ts';
-import { Activity, Plus, Trash2, AlertTriangle, CheckCircle, TrendingDown, TrendingUp, LineChart } from 'lucide-react';
+import {
+  createEmptyActualMonth,
+  parseNumberInput,
+  calculateNurseCost,
+  calculatePatientCost,
+  checkMonthlyWarnings,
+  MetricWarning,
+} from '../utils/actuals.ts';
+import { Activity, Plus, Trash2, AlertTriangle, TrendingDown, TrendingUp, LineChart } from 'lucide-react';
 
 interface ActualResultsTrackerProps {
   inputs: Inputs;
@@ -12,40 +20,36 @@ interface ActualResultsTrackerProps {
 }
 
 interface CellInputProps {
-  value: number;
-  onCommit: (val: number) => void;
+  value: number | null;
+  onCommit: (val: number | null) => void;
   allowNegative?: boolean;
   step?: number;
+  placeholder?: string;
   className?: string;
   title?: string;
 }
 
-const CellNumberInput: React.FC<CellInputProps> = ({
+export const CellNumberInput: React.FC<CellInputProps> = ({
   value,
   onCommit,
   allowNegative = false,
   step = 1,
+  placeholder = '',
   className = '',
   title,
 }) => {
-  const [localStr, setLocalStr] = useState<string>(String(value));
+  const [localStr, setLocalStr] = useState<string>(value !== null && value !== undefined ? String(value) : '');
   const [isFocused, setIsFocused] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isFocused) {
-      setLocalStr(String(value));
+      setLocalStr(value !== null && value !== undefined ? String(value) : '');
     }
   }, [value, isFocused]);
 
   const commitValue = () => {
-    const trimmed = localStr.trim();
-    if (trimmed === '' || isNaN(Number(trimmed))) {
-      setLocalStr(String(value));
-      return;
-    }
-    let parsed = step < 1 ? parseFloat(trimmed) : parseInt(trimmed, 10);
-    if (!allowNegative && parsed < 0) parsed = 0;
-    setLocalStr(String(parsed));
+    const parsed = parseNumberInput(localStr, allowNegative, step < 1);
+    setLocalStr(parsed !== null ? String(parsed) : '');
     if (parsed !== value) {
       onCommit(parsed);
     }
@@ -56,6 +60,7 @@ const CellNumberInput: React.FC<CellInputProps> = ({
       type="number"
       step={step}
       title={title}
+      placeholder={placeholder}
       value={localStr}
       onFocus={() => setIsFocused(true)}
       onChange={(e) => setLocalStr(e.target.value)}
@@ -68,7 +73,7 @@ const CellNumberInput: React.FC<CellInputProps> = ({
           commitValue();
           (e.target as HTMLInputElement).blur();
         } else if (e.key === 'Escape') {
-          setLocalStr(String(value));
+          setLocalStr(value !== null && value !== undefined ? String(value) : '');
           (e.target as HTMLInputElement).blur();
         }
       }}
@@ -92,21 +97,8 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
 
   const handleAddMonth = () => {
     if (actuals.some((a) => a.month === selectedMonthToAdd)) return;
-    const planRow = result.months.find((m) => m.m === selectedMonthToAdd);
-    const newEntry: ActualMonthData = {
-      month: selectedMonthToAdd,
-      ft: planRow ? parseFloat(planRow.ft.toFixed(1)) : 4,
-      pt: planRow ? parseFloat(planRow.pt.toFixed(1)) : 10,
-      doctors: planRow ? parseFloat(planRow.doctors.toFixed(1)) : 2,
-      marketingSpend: planRow ? Math.round(planRow.patientMarketing) : 3000,
-      paidPatients: planRow ? Math.round(planRow.paidPatients) : 15,
-      directNurses: 1,
-      recruitmentSpend: planRow ? Math.round(planRow.nurseMarketing) : 200,
-      partnerNurses: planRow ? Math.round(planRow.partnerNurses) : 0,
-      commissionPaid: planRow ? Math.round(planRow.affiliate) : 0,
-      visits: planRow ? Math.round(planRow.visits) : 15,
-      net: planRow ? Math.round(planRow.net) : -20000,
-    };
+    // Prompt 9 Item 4: Start every box empty, show the plan beside it as a hint only
+    const newEntry = createEmptyActualMonth(selectedMonthToAdd);
     const updated = [...actuals, newEntry].sort((a, b) => a.month - b.month);
     onUpdateActuals(updated);
     setSelectedMonthToAdd(selectedMonthToAdd + 1);
@@ -115,7 +107,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
   const handleUpdateField = (
     month: number,
     field: keyof Omit<ActualMonthData, 'month'>,
-    val: number
+    val: number | null
   ) => {
     const updated = actuals.map((item) => {
       if (item.month === month) {
@@ -137,69 +129,111 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
     setConfirmClearAll(false);
   };
 
+  // Compile comparisons and separate behind-plan warnings (Prompt 9 Item 5 & 6)
   const comparisons = actuals.map((actual) => {
     const plan = result.months.find((m) => m.m === actual.month) || {
+      m: actual.month,
       newPatients: 0,
       paidPatients: 0,
+      freePatients: 0,
       patientMarketing: 0,
       visits: 0,
       ft: 0,
       pt: 0,
       doctors: 0,
+      newNurses: 0,
       nurseMarketing: 0,
       partnerNurses: 0,
+      partners: 0,
+      activePartnerNurses: 0,
+      partnerVisits: 0,
       affiliate: 0,
-      net: 0,
+      demand: 0,
+      ftVisits: 0,
+      ptVisits: 0,
+      docVisits: 0,
+      lostOfficeHours: 0,
+      lostAfterHours: 0,
+      lostDoctor: 0,
+      ftBooked: 0,
+      ptBooked: 0,
+      docBooked: 0,
+      ftEarnings: 0,
+      hires: 0,
+      team: 0,
+      office: 0,
+      hosting: 0,
+      other: 0,
+      ftPayroll: 0,
+      oneOff: 0,
+      billings: 0,
       income: 0,
+      visitCosts: 0,
+      net: 0,
+      cumulative: 0,
     };
 
-    const actualPatientCAC = actual.paidPatients > 0 ? actual.marketingSpend / actual.paidPatients : 0;
-    const planPatientCAC = inputs.patientCost;
+    // Planned spend on finding nurses in this month (nurseBudgetEarly or nurseBudgetLater)
+    const planNurseAdSpend = actual.month <= 12 ? inputs.nurseBudgetEarly : inputs.nurseBudgetLater;
+    const planOnboardingAndDoctorSpend = Math.max(0, plan.nurseMarketing - planNurseAdSpend);
 
-    const actualNurseCAC = actual.directNurses > 0 ? actual.recruitmentSpend / actual.directNurses : 0;
-    const planNurseCAC = inputs.nurseCost;
+    const actualPatientCost = calculatePatientCost(actual.marketingSpend, actual.paidPatients);
+    const planPatientCost = inputs.patientCost;
 
-    const diffNet = actual.net - plan.net;
-    const isLagging = diffNet < -plan.income * 0.2 || actual.visits < plan.visits * 0.8;
+    // Prompt 9 Item 5: Divide only "Spend on finding nurses" by direct nurses
+    const effectiveNurseAdSpend = actual.nurseAdSpend ?? actual.recruitmentSpend ?? null;
+    const actualNurseCost = calculateNurseCost(effectiveNurseAdSpend, actual.directNurses);
+    const planNurseCost = inputs.nurseCost;
+
+    const diffNet = actual.net !== null ? actual.net - plan.net : null;
+
+    // Prompt 9 Item 6: Warn for each metric separately when >20% worse than plan
+    const warnings: MetricWarning[] = checkMonthlyWarnings(actual, plan, inputs);
 
     return {
       actual,
       plan,
-      actualPatientCAC,
-      planPatientCAC,
-      actualNurseCAC,
-      planNurseCAC,
+      planNurseAdSpend,
+      planOnboardingAndDoctorSpend,
+      actualPatientCost,
+      planPatientCost,
+      actualNurseCost,
+      planNurseCost,
       diffNet,
-      isLagging,
+      warnings,
     };
   });
 
-  const totalFlags = comparisons.filter((c) => c.isLagging).length;
+  const totalWarnings = comparisons.reduce((acc, c) => acc + c.warnings.length, 0);
 
-  // Chart data preparation
-  const chartData = comparisons.map((c) => {
-    const m = c.actual.month;
-    let actVal = 0;
-    let planVal = 0;
+  // Chart data: leave empty (null) boxes out of the chart (Prompt 9 Item 4)
+  const chartData = comparisons
+    .map((c) => {
+      const m = c.actual.month;
+      let actVal: number | null = null;
+      let planVal: number = 0;
 
-    if (chartMetric === 'patients') {
-      actVal = c.actual.paidPatients;
-      planVal = c.plan.paidPatients;
-    } else if (chartMetric === 'visits') {
-      actVal = c.actual.visits;
-      planVal = c.plan.visits;
-    } else if (chartMetric === 'providers') {
-      actVal = c.actual.ft + c.actual.pt + c.actual.doctors;
-      planVal = c.plan.ft + c.plan.pt + c.plan.doctors;
-    } else if (chartMetric === 'net') {
-      actVal = c.actual.net;
-      planVal = c.plan.net;
-    }
+      if (chartMetric === 'patients') {
+        actVal = c.actual.paidPatients;
+        planVal = c.plan.paidPatients;
+      } else if (chartMetric === 'visits') {
+        actVal = c.actual.visits;
+        planVal = c.plan.visits;
+      } else if (chartMetric === 'providers') {
+        if (c.actual.ft !== null || c.actual.pt !== null || c.actual.doctors !== null) {
+          actVal = (c.actual.ft || 0) + (c.actual.pt || 0) + (c.actual.doctors || 0);
+        }
+        planVal = c.plan.ft + c.plan.pt + c.plan.doctors;
+      } else if (chartMetric === 'net') {
+        actVal = c.actual.net;
+        planVal = c.plan.net;
+      }
 
-    return { month: m, actual: actVal, plan: planVal };
-  });
+      return { month: m, actual: actVal, plan: planVal };
+    })
+    .filter((d) => d.actual !== null); // Leave empty boxes out of the chart
 
-  const allVals = chartData.flatMap((d) => [d.actual, d.plan]);
+  const allVals = chartData.flatMap((d) => [d.actual as number, d.plan]);
   const minVal = allVals.length > 0 ? Math.min(0, ...allVals) : 0;
   const maxVal = allVals.length > 0 ? Math.max(10, ...allVals) : 10;
   const chartTicks = calculateChartTicks(minVal, maxVal, 4);
@@ -222,13 +256,17 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
     return padLeft + (idx / (chartData.length - 1)) * plotWidth;
   };
 
-  const planPath = chartData.length > 0
-    ? `M ${getX(0)} ${getY(chartData[0].plan)} ` + chartData.slice(1).map((d, i) => `L ${getX(i + 1)} ${getY(d.plan)}`).join(' ')
-    : '';
+  const planPath =
+    chartData.length > 0
+      ? `M ${getX(0)} ${getY(chartData[0].plan)} ` +
+        chartData.slice(1).map((d, i) => `L ${getX(i + 1)} ${getY(d.plan)}`).join(' ')
+      : '';
 
-  const actualPath = chartData.length > 0
-    ? `M ${getX(0)} ${getY(chartData[0].actual)} ` + chartData.slice(1).map((d, i) => `L ${getX(i + 1)} ${getY(d.actual)}`).join(' ')
-    : '';
+  const actualPath =
+    chartData.length > 0
+      ? `M ${getX(0)} ${getY(chartData[0].actual!)} ` +
+        chartData.slice(1).map((d, i) => `L ${getX(i + 1)} ${getY(d.actual!)}`).join(' ')
+      : '';
 
   return (
     <section id="actuals" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-slate-200 dark:border-slate-800">
@@ -242,26 +280,26 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                 Actual Results vs Plan Tracker
               </h2>
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-              Track actual providers, patient marketing spend, nurse recruitment conversions, and partner commissions. Compares actual cost per conversion against planned inputs.
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
+              Track actual providers, patient marketing spend, nurse recruitment conversions, and partner commissions. Unentered months start empty with planned figures shown as reference hints.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {actuals.length > 0 && (
-              confirmClearAll ? (
+            {actuals.length > 0 &&
+              (confirmClearAll ? (
                 <div className="flex items-center gap-1.5 p-1 bg-rose-50 dark:bg-rose-950 border border-rose-300 dark:border-rose-800 rounded-lg">
-                  <span className="text-xs text-rose-700 dark:text-rose-300 font-medium">Clear all months?</span>
+                  <span className="text-[13px] text-rose-700 dark:text-rose-300 font-medium">Clear all months?</span>
                   <button
                     onClick={handleClearActuals}
-                    className="px-2.5 py-1 text-xs font-bold rounded bg-rose-600 text-white hover:bg-rose-700 min-h-[32px]"
+                    className="px-2.5 py-1 text-[13px] font-bold rounded bg-rose-600 text-white hover:bg-rose-700 min-h-[36px] cursor-pointer"
                     aria-label="Confirm clear all actual records"
                   >
                     Yes, Clear
                   </button>
                   <button
                     onClick={() => setConfirmClearAll(false)}
-                    className="px-2 py-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-800 min-h-[32px]"
+                    className="px-2 py-1 text-[13px] text-slate-600 dark:text-slate-400 hover:text-slate-800 min-h-[36px] cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -269,44 +307,62 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
               ) : (
                 <button
                   onClick={() => setConfirmClearAll(true)}
-                  className="px-3.5 py-2 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300/60 dark:border-rose-800/60 transition-colors min-h-[44px]"
+                  className="px-3.5 py-2 text-[13px] font-semibold rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300/60 dark:border-rose-800/60 transition-colors min-h-[44px] cursor-pointer"
                   aria-label="Clear all actual entries"
                 >
                   Clear All Months
                 </button>
-              )
-            )}
+              ))}
           </div>
         </div>
 
-        {/* Status Alert if Lagging Behind Plan */}
-        {totalFlags > 0 && (
-          <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/40 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-xs space-y-1">
-              <span className="font-bold text-amber-900 dark:text-amber-200">
-                Operating Discrepancy Alert: {totalFlags} {totalFlags === 1 ? 'month' : 'months'} trailing planned commercial benchmarks
+        {/* Behind-plan warnings list (Prompt 9 Item 6) */}
+        {totalWarnings > 0 && (
+          <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/40 space-y-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="font-bold text-[13px] text-amber-900 dark:text-amber-200">
+                Behind-Plan Alerts ({totalWarnings} metrics diverging &gt;20% from plan)
               </span>
-              <p className="text-amber-800/90 dark:text-amber-300/80">
-                Review visit volumes and marketing efficiency below. Red highlighted cells indicate where conversion costs or cancellations diverge from baseline model expectations.
-              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[13px]">
+              {comparisons.flatMap((c) =>
+                c.warnings.map((w, idx) => (
+                  <div
+                    key={`${c.actual.month}-${w.metricKey}-${idx}`}
+                    className="flex items-center justify-between p-2 rounded bg-white/80 dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-800 dark:text-slate-200">Month {c.actual.month} · {w.label}: </span>
+                      <span className="text-[#B3341F] dark:text-[#FF8B78] font-bold font-mono">
+                        {w.metricKey === 'net' || w.metricKey === 'patientCost' || w.metricKey === 'nurseCost'
+                          ? formatRM(w.actual)
+                          : formatNumber(w.actual)}
+                      </span>
+                    </div>
+                    <span className="text-amber-800 dark:text-amber-300 text-[13px] font-medium">
+                      {w.thresholdDescription}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
 
-        {/* Actual vs Plan Line Chart */}
-        {actuals.length > 0 && (
+        {/* Actual vs Plan Line Chart (Only plots entered months) */}
+        {chartData.length > 0 && (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <LineChart className="w-4 h-4 text-[#3F72AF] dark:text-[#7FA8D9]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <span className="text-[13px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Actual against Plan Comparison Chart
                 </span>
               </div>
 
               {/* Metric selector tabs */}
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs font-medium">
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-[13px] font-medium">
                 {(
                   [
                     { id: 'patients', label: 'Paid Patients' },
@@ -318,7 +374,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                   <button
                     key={tab.id}
                     onClick={() => setChartMetric(tab.id)}
-                    className={`px-3 py-1.5 rounded-md transition-colors min-h-[36px] ${
+                    className={`px-3 py-1.5 rounded-md transition-colors min-h-[38px] cursor-pointer ${
                       chartMetric === tab.id
                         ? 'bg-white dark:bg-slate-900 font-bold text-[#112D4E] dark:text-[#DBE2EF] shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -351,7 +407,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                         <text
                           x={padLeft - 8}
                           y={gy + 3}
-                          fontSize="10"
+                          fontSize="11"
                           fill="#94A3B8"
                           textAnchor="end"
                           fontFamily="monospace"
@@ -372,12 +428,12 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                   {chartData.map((d, i) => {
                     const gx = getX(i);
                     const py = getY(d.plan);
-                    const ay = getY(d.actual);
+                    const ay = getY(d.actual!);
                     return (
                       <g key={d.month}>
                         <circle cx={gx} cy={py} r="3.5" fill="#3F72AF" />
                         <circle cx={gx} cy={ay} r="4" fill="#112D4E" stroke="#FFFFFF" strokeWidth="1.5" />
-                        <text x={gx} y={height - 8} fontSize="10" fill="#64748B" textAnchor="middle" fontFamily="monospace">
+                        <text x={gx} y={height - 8} fontSize="11" fill="#64748B" textAnchor="middle" fontFamily="monospace">
                           M{d.month}
                         </text>
                       </g>
@@ -386,7 +442,7 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                 </svg>
 
                 {/* Legend */}
-                <div className="flex items-center justify-center gap-6 text-xs pt-2">
+                <div className="flex items-center justify-center gap-6 text-[13px] pt-2">
                   <div className="flex items-center gap-2">
                     <span className="w-4 h-0.5 bg-[#112D4E] dark:bg-white inline-block" />
                     <span className="font-semibold text-slate-800 dark:text-slate-200">Actual Outcome</span>
@@ -404,32 +460,33 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
         {/* Data Entry Table */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono border-collapse">
+            <table className="w-full text-left text-[13px] font-mono border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 font-semibold uppercase tracking-wider">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 font-semibold uppercase tracking-wider">
                   <th scope="col" className="py-3 px-3">Month</th>
                   <th scope="col" className="py-3 px-3">Providers (FT/PT/Doc)</th>
-                  <th scope="col" className="py-3 px-3">Patient Ad Spend & Paid</th>
-                  <th scope="col" className="py-3 px-3">Direct Nurse Recruits & Spend</th>
+                  <th scope="col" className="py-3 px-3">Patient Marketing (Spend / Paid)</th>
+                  <th scope="col" className="py-3 px-3">Nurse Finding & Direct Recruits</th>
                   <th scope="col" className="py-3 px-3">Partners (Nurses / Comm)</th>
                   <th scope="col" className="py-3 px-3">Completed Visits</th>
                   <th scope="col" className="py-3 px-3">Monthly Result (Net)</th>
-                  <th scope="col" className="py-3 px-3 text-right">Variance vs Plan</th>
+                  <th scope="col" className="py-3 px-3 text-right">Variance</th>
                   <th scope="col" className="py-3 px-2 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-[13px]">
                 {comparisons.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-8 text-center text-slate-400 dark:text-slate-500 font-sans">
-                      No actual operating months recorded yet. Use the selector below to record Month 1 pilot results.
+                      No actual operating months recorded yet. Use the selector below to add an operating month.
                     </td>
                   </tr>
                 ) : (
                   comparisons.map((c) => {
                     const month = c.actual.month;
-                    const patientCacHigher = c.actualPatientCAC > c.planPatientCAC * 1.1;
-                    const nurseCacHigher = c.actualNurseCAC > c.planNurseCAC * 1.1;
+                    const effectiveNurseAdSpend = c.actual.nurseAdSpend ?? c.actual.recruitmentSpend ?? null;
+                    const patientCostHigher = c.actualPatientCost !== null && c.actualPatientCost > c.planPatientCost * 1.2;
+                    const nurseCostHigher = c.actualNurseCost !== null && c.actualNurseCost > c.planNurseCost * 1.2;
 
                     return (
                       <tr key={month} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
@@ -439,30 +496,38 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
 
                         {/* Headcount FT / PT / Doc */}
                         <td className="py-3 px-3">
-                          <div className="flex items-center gap-1">
-                            <CellNumberInput
-                              step={0.1}
-                              title="Full-time staff"
-                              value={c.actual.ft}
-                              onCommit={(v) => handleUpdateField(month, 'ft', v)}
-                              className="w-12 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold min-h-[34px]"
-                            />
-                            <span>/</span>
-                            <CellNumberInput
-                              step={0.1}
-                              title="Part-time nurses"
-                              value={c.actual.pt}
-                              onCommit={(v) => handleUpdateField(month, 'pt', v)}
-                              className="w-12 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold min-h-[34px]"
-                            />
-                            <span>/</span>
-                            <CellNumberInput
-                              step={0.1}
-                              title="Part-time doctors"
-                              value={c.actual.doctors}
-                              onCommit={(v) => handleUpdateField(month, 'doctors', v)}
-                              className="w-12 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold min-h-[34px]"
-                            />
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1">
+                              <CellNumberInput
+                                step={0.1}
+                                title="Full-time staff"
+                                placeholder={c.plan.ft.toFixed(1)}
+                                value={c.actual.ft}
+                                onCommit={(v) => handleUpdateField(month, 'ft', v)}
+                                className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold min-h-[38px]"
+                              />
+                              <span>/</span>
+                              <CellNumberInput
+                                step={0.1}
+                                title="Part-time nurses"
+                                placeholder={c.plan.pt.toFixed(1)}
+                                value={c.actual.pt}
+                                onCommit={(v) => handleUpdateField(month, 'pt', v)}
+                                className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold min-h-[38px]"
+                              />
+                              <span>/</span>
+                              <CellNumberInput
+                                step={0.1}
+                                title="Part-time doctors"
+                                placeholder={c.plan.doctors.toFixed(1)}
+                                value={c.actual.doctors}
+                                onCommit={(v) => handleUpdateField(month, 'doctors', v)}
+                                className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold min-h-[38px]"
+                              />
+                            </div>
+                            <div className="text-[13px] text-slate-400 font-sans">
+                              Plan: {c.plan.ft.toFixed(1)} / {c.plan.pt.toFixed(1)} / {c.plan.doctors.toFixed(1)}
+                            </div>
                           </div>
                         </td>
 
@@ -470,113 +535,149 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                         <td className="py-3 px-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] text-slate-400">Spend:</span>
                               <CellNumberInput
+                                title="Patient marketing spend (RM)"
+                                placeholder={String(Math.round(c.plan.patientMarketing))}
                                 value={c.actual.marketingSpend}
                                 onCommit={(v) => handleUpdateField(month, 'marketingSpend', v)}
-                                className="w-16 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[34px]"
+                                className="w-20 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[38px]"
                               />
-                              <span className="text-[11px] text-slate-400">Paid:</span>
                               <CellNumberInput
+                                title="Paid patients acquired"
+                                placeholder={String(Math.round(c.plan.paidPatients))}
                                 value={c.actual.paidPatients}
                                 onCommit={(v) => handleUpdateField(month, 'paidPatients', v)}
-                                className="w-12 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[34px]"
+                                className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[38px]"
                               />
                             </div>
-                            <div className="flex items-center gap-1 text-[11px]">
-                              <span className="text-slate-400">CAC:</span>
-                              <span className={patientCacHigher ? 'text-[#B3341F] dark:text-[#FF8B78] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold'}>
-                                {formatRM(c.actualPatientCAC)}
-                              </span>
-                              <span className="text-[11px] text-slate-400 font-sans">
-                                (Plan: {formatRM(c.planPatientCAC)})
-                              </span>
-                              {patientCacHigher ? (
-                                <TrendingUp className="w-3 h-3 text-[#B3341F] dark:text-[#FF8B78]" />
+                            <div className="flex items-center gap-1 text-[13px]">
+                              <span className="text-slate-400 font-sans">Cost/pt:</span>
+                              {c.actualPatientCost !== null ? (
+                                <>
+                                  <span className={patientCostHigher ? 'text-[#B3341F] dark:text-[#FF8B78] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold'}>
+                                    {formatRM(c.actualPatientCost)}
+                                  </span>
+                                  {patientCostHigher ? (
+                                    <TrendingUp className="w-3 h-3 text-[#B3341F] dark:text-[#FF8B78]" />
+                                  ) : (
+                                    <TrendingDown className="w-3 h-3 text-[#3F72AF] dark:text-[#7FA8D9]" />
+                                  )}
+                                </>
                               ) : (
-                                <TrendingDown className="w-3 h-3 text-[#3F72AF] dark:text-[#7FA8D9]" />
+                                <span className="text-slate-400">—</span>
                               )}
+                              <span className="text-slate-400 font-sans ml-1">(Plan: {formatRM(c.planPatientCost)})</span>
                             </div>
                           </div>
                         </td>
 
-                        {/* Nurse Direct Recruitment */}
+                        {/* Nurse Recruitment (Prompt 9 Item 5: separate spend on finding nurses) */}
                         <td className="py-3 px-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] text-slate-400">Nurses:</span>
                               <CellNumberInput
+                                title="Direct nurses recruited"
+                                placeholder={c.plan.newNurses.toFixed(1)}
                                 value={c.actual.directNurses}
                                 onCommit={(v) => handleUpdateField(month, 'directNurses', v)}
-                                className="w-12 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[34px]"
+                                className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[38px]"
                               />
-                              <span className="text-[11px] text-slate-400">Spend:</span>
                               <CellNumberInput
-                                value={c.actual.recruitmentSpend}
-                                onCommit={(v) => handleUpdateField(month, 'recruitmentSpend', v)}
-                                className="w-14 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[34px]"
+                                title="Spend on finding nurses (RM)"
+                                placeholder={String(c.planNurseAdSpend)}
+                                value={effectiveNurseAdSpend}
+                                onCommit={(v) => handleUpdateField(month, 'nurseAdSpend', v)}
+                                className="w-20 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[38px]"
                               />
                             </div>
-                            <div className="flex items-center gap-1 text-[11px]">
-                              <span className="text-slate-400">CAC:</span>
-                              <span className={nurseCacHigher ? 'text-[#B3341F] dark:text-[#FF8B78] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold'}>
-                                {formatRM(c.actualNurseCAC)}
-                              </span>
-                              <span className="text-[11px] text-slate-400 font-sans">
-                                (Plan: {formatRM(c.planNurseCAC)})
-                              </span>
+                            <div className="flex items-center gap-1 text-[13px]">
+                              <span className="text-slate-400 font-sans">Cost/nurse:</span>
+                              {c.actualNurseCost !== null ? (
+                                <>
+                                  <span className={nurseCostHigher ? 'text-[#B3341F] dark:text-[#FF8B78] font-bold' : 'text-[#3F72AF] dark:text-[#7FA8D9] font-bold'}>
+                                    {formatRM(c.actualNurseCost)}
+                                  </span>
+                                  {nurseCostHigher ? (
+                                    <TrendingUp className="w-3 h-3 text-[#B3341F] dark:text-[#FF8B78]" />
+                                  ) : (
+                                    <TrendingDown className="w-3 h-3 text-[#3F72AF] dark:text-[#7FA8D9]" />
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                              <span className="text-slate-400 font-sans ml-1">(Plan: {formatRM(c.planNurseCost)})</span>
                             </div>
                           </div>
                         </td>
 
                         {/* Partner Channel */}
                         <td className="py-3 px-3">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] text-slate-400">Nurses:</span>
-                            <CellNumberInput
-                              value={c.actual.partnerNurses}
-                              onCommit={(v) => handleUpdateField(month, 'partnerNurses', v)}
-                              className="w-12 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[34px]"
-                            />
-                            <span className="text-[11px] text-slate-400">Comm:</span>
-                            <CellNumberInput
-                              value={c.actual.commissionPaid}
-                              onCommit={(v) => handleUpdateField(month, 'commissionPaid', v)}
-                              className="w-16 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[34px]"
-                            />
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <CellNumberInput
+                                title="Partner nurses"
+                                placeholder={String(c.plan.partnerNurses)}
+                                value={c.actual.partnerNurses}
+                                onCommit={(v) => handleUpdateField(month, 'partnerNurses', v)}
+                                className="w-14 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[38px]"
+                              />
+                              <CellNumberInput
+                                title="Partner commission paid (RM)"
+                                placeholder={String(Math.round(c.plan.affiliate))}
+                                value={c.actual.commissionPaid}
+                                onCommit={(v) => handleUpdateField(month, 'commissionPaid', v)}
+                                className="w-20 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 min-h-[38px]"
+                              />
+                            </div>
+                            <div className="text-[13px] text-slate-400 font-sans">
+                              Plan: {c.plan.partnerNurses.toFixed(1)} / {formatRM(c.plan.affiliate)}
+                            </div>
                           </div>
                         </td>
 
-                        {/* Visits */}
+                        {/* Completed Visits */}
                         <td className="py-3 px-3">
-                          <div className="flex items-center gap-1">
+                          <div className="space-y-1">
                             <CellNumberInput
+                              title="Completed visits"
+                              placeholder={String(Math.round(c.plan.visits))}
                               value={c.actual.visits}
                               onCommit={(v) => handleUpdateField(month, 'visits', v)}
-                              className="w-14 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[34px]"
+                              className="w-18 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[38px]"
                             />
-                            <span className="text-[11px] text-slate-400 font-sans">/ {formatNumber(Math.round(c.plan.visits))}</span>
+                            <div className="text-[13px] text-slate-400 font-sans">
+                              Plan: {formatNumber(Math.round(c.plan.visits))}
+                            </div>
                           </div>
                         </td>
 
-                        {/* Monthly Result (Allows Negative Numbers) */}
+                        {/* Monthly Result (Net, allows negative) */}
                         <td className="py-3 px-3">
-                          <div className="flex items-center gap-1">
+                          <div className="space-y-1">
                             <CellNumberInput
                               allowNegative={true}
+                              title="Monthly net result (RM)"
+                              placeholder={String(Math.round(c.plan.net))}
                               value={c.actual.net}
                               onCommit={(v) => handleUpdateField(month, 'net', v)}
-                              className="w-20 px-1 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[34px]"
+                              className="w-24 px-1.5 py-1 text-[13px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold min-h-[38px]"
                             />
-                            <span className="text-[11px] text-slate-400 font-sans">/ {formatRM(c.plan.net, { compact: true })}</span>
+                            <div className="text-[13px] text-slate-400 font-sans">
+                              Plan: {formatRM(c.plan.net, { compact: true })}
+                            </div>
                           </div>
                         </td>
 
-                        {/* Difference */}
+                        {/* Net Variance vs Plan */}
                         <td className="py-3 px-3 text-right font-bold whitespace-nowrap">
-                          <span className={c.diffNet >= 0 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}>
-                            {c.diffNet >= 0 ? '+' : ''}{formatRM(c.diffNet)}
-                          </span>
+                          {c.diffNet !== null ? (
+                            <span className={c.diffNet >= 0 ? 'text-[#3F72AF] dark:text-[#7FA8D9]' : 'text-[#B3341F] dark:text-[#FF8B78]'}>
+                              {c.diffNet >= 0 ? '+' : ''}{formatRM(c.diffNet)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 font-normal">—</span>
+                          )}
                         </td>
 
                         {/* Delete with Confirmation */}
@@ -585,14 +686,14 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                             <div className="flex items-center gap-1 justify-end">
                               <button
                                 onClick={() => handleDeleteMonth(month)}
-                                className="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-600 text-white min-h-[28px]"
+                                className="px-2 py-1 text-[13px] font-bold rounded bg-rose-600 text-white min-h-[34px] cursor-pointer"
                                 aria-label={`Confirm delete Month ${month}`}
                               >
                                 Delete
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteMonth(null)}
-                                className="px-1 py-0.5 text-[10px] text-slate-500 min-h-[28px]"
+                                className="px-1.5 py-1 text-[13px] text-slate-500 min-h-[34px] cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -600,11 +701,11 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
                           ) : (
                             <button
                               onClick={() => setConfirmDeleteMonth(month)}
-                              className="text-slate-400 hover:text-rose-600 p-1.5 rounded min-h-[34px] min-w-[34px] inline-flex items-center justify-center"
+                              className="text-slate-400 hover:text-rose-600 p-2 rounded min-h-[44px] min-w-[44px] inline-flex items-center justify-center cursor-pointer"
                               title={`Delete month ${month}`}
                               aria-label={`Delete month ${month}`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </td>
@@ -617,13 +718,13 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
           </div>
 
           {/* Add Month Toolbar */}
-          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[13px]">
             <div className="flex items-center gap-2">
               <span className="text-slate-600 dark:text-slate-300 font-medium">Add Operating Month:</span>
               <select
                 value={selectedMonthToAdd}
                 onChange={(e) => setSelectedMonthToAdd(parseInt(e.target.value, 10))}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs min-h-[44px]"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-[13px] min-h-[44px]"
               >
                 {Array.from({ length: 60 }, (_, i) => i + 1).map((mNum) => (
                   <option key={mNum} value={mNum} disabled={actuals.some((a) => a.month === mNum)}>
@@ -633,15 +734,15 @@ export const ActualResultsTracker: React.FC<ActualResultsTrackerProps> = ({
               </select>
               <button
                 onClick={handleAddMonth}
-                className="flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 font-semibold transition-colors min-h-[44px]"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#112D4E] text-white hover:bg-[#112D4E]/90 dark:bg-[#3F72AF] dark:hover:bg-[#3F72AF]/90 font-semibold transition-colors min-h-[44px] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Month</span>
               </button>
             </div>
 
-            <div className="text-[12px] text-slate-400">
-              Customer acquisition cost per converted patient and nurse compared with planned model inputs.
+            <div className="text-[13px] text-slate-500">
+              Boxes start empty with planned figures shown as reference hints. Leave unentered boxes blank.
             </div>
           </div>
         </div>
